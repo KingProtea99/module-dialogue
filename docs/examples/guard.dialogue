@@ -1,0 +1,17 @@
+@format dialogue 1
+# Example conversation (dialogue module docs). Copy it to your project's assets/dialogue/ to try it.
+
+=== guard.hello
+Guard: Halt. Nobody passes the gate after dark.
+<<jump guard.ask>>
+
+=== guard.ask
+Guard: What business do you have here?
+-> I have a pass. <<if has_pass>>
+    Guard: Very well. Go on through. <<event open_gate>> <<set met_guard>>
+    <<end>>
+-> Just looking around.
+-> (Bribe him) <<if !tried_bribe>> <<set tried_bribe>>
+    Guard: Put that away before I arrest you.
+    <<jump guard.ask>>
+Guard: Then move along. <<set met_guard>>

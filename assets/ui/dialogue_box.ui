@@ -1,0 +1,78 @@
+# MealKit UI (hand-written): dialogue box at the bottom of the screen (dialogue module). View model: dialogue::DialogueVm
+# (modules/dialogue/view/DialogueView.h). Actions: dialogue.next (the box, while no choice is shown), dialogue.choose (a choice;
+# the action's list index is the choice index for dialogue::choose). Text: modules/dialogue/strings (a project line with the same key wins).
+@format ui 1
+board dialogue_box 1920 1080
+  navigation
+  firstFocus box
+  frame box
+    pos 160 740
+    size 1600 300
+    constraints center bottom
+    visible open
+    layout column
+    gap 14
+    padding 28 40
+    fill $panel
+    stroke 2 $panelStroke
+    radius 16
+    shadow 0 12 40 0 #000000AA
+    button dialogue.next
+    disabled hasChoices
+    text speaker
+      content {speaker}
+      visible hasSpeaker
+      fontSize 28
+      color $accent
+    end
+    text line
+      size fill fill
+      content {text}
+      fontSize 30
+      color $text
+    end
+    frame footer
+      size fill hug
+      layout row
+      align end
+      gap 16
+      frame choices
+        size fill hug
+        layout column
+        gap 8
+        visible hasChoices
+        list choices
+        frame choice
+          size fill 52
+          layout row
+          align center
+          padding 0 20
+          fill $button
+          stroke 1 $panelStroke
+          radius 10
+          button dialogue.choose
+          on hover fill $buttonHover
+          on focus stroke 2 $accent
+          text label
+            size fill hug
+            content {text}
+            fontSize 26
+            color $text
+            maxLines 1
+            overflow ellipsis
+          end
+        end
+      end
+      frame spacer
+        size fill 1
+        visible !hasChoices
+      end
+      text more
+        key dialogue.continue
+        visible canContinue
+        fontSize 22
+        color $textDim
+      end
+    end
+  end
+end

@@ -1,0 +1,10 @@
+# MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
+@format module 1
+name dialogue
+version 0.2.0
+engine 0.9
+title Dialogue
+summary Conversations from .dialogue scripts: choices, flags and events, typewriter reveal and a dialogue box .ui
+tags gameplay ui dialogue
+icon ui
+requires

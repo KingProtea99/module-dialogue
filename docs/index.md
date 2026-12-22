@@ -2,11 +2,21 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.2.0, engine 0.9.28 or later (the `dialogue` kind folder and its content hash), no required modules
+- Version 0.3.0, engine 0.9.28 or later (the `dialogue` kind folder and its content hash), no required modules
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), screen: `view/DialogueView.h`
 - UI: `modules/dialogue/ui/dialogue_box.ui` (view model `dialogue::DialogueVm`, actions `dialogue.next`, `dialogue.choose`)
+
+## In the editor
+
+[Modules] > dialogue > **Demo**, once the project's game code is built. A conversation beside its script. Change the script and it plays the new one; the line, flags and events the game would keep are listed. The window ends with the code a game needs for it.
+
+![The dialogue demo](images/demo.png)
+
+**Scripts** plays the conversations of your own project (`assets/dialogue/*.dialogue`) without starting the game. It reads a file again when it is saved, and names the file and line of a mistake.
+
+![The Scripts window](images/scripts.png)
 
 ## Writing scripts
 
@@ -89,3 +99,7 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 | `test`, `put` (`Flags`) | The game's own flag checks and changes |
 | `fill`, `press` (`DialogueView.h`) | View model and the "next" press |
 | `countChars`, `prefix`, `textOf` | Reveal helpers |
+
+## Version history
+
+- 0.3.0: demo in the editor, and the Scripts window (`editor/`)

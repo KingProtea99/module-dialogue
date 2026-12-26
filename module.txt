@@ -4,7 +4,9 @@ name dialogue
 version 0.3.0
 engine 0.9
 title Dialogue
-summary Conversations from .dialogue scripts: choices, flags and events, typewriter reveal and a dialogue box .ui
+summary Branching conversations written as text scripts, with a dialogue box
+category interface
+features Choices, flags and events | Typewriter text | Ready-made dialogue box
 tags gameplay ui dialogue
 icon ui
 requires

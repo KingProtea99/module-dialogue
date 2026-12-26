@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.3.0, engine 0.9.28 or later (the `dialogue` kind folder and its content hash), no required modules
+- Version 0.3.1, engine 0.9.28 or later (the `dialogue` kind folder and its content hash), no required modules
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), screen: `view/DialogueView.h`
@@ -102,4 +102,5 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 
 ## Version history
 
+- 0.3.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.3.0: demo in the editor, and the Scripts window (`editor/`)

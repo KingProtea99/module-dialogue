@@ -14,7 +14,7 @@ foreach(h IN LISTS module_headers)
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/inc/dialogue/${rel}" CONTENT "#include \"${h}\"\n" @ONLY)
 endforeach()
 
-add_executable(dialogue_tests Tests.cpp)
+add_executable(dialogue_tests Tests.cpp "${module_dir}/sim/DialogueSystem.cpp")
 target_link_libraries(dialogue_tests PRIVATE mealkit_core)
 target_include_directories(dialogue_tests PRIVATE "${CMAKE_BINARY_DIR}/inc")
 

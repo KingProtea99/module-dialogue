@@ -53,6 +53,7 @@ struct Script {
     std::vector<std::string> ids;     // "<conversation>", "<conversation>-2", ... per node
     std::vector<std::string> flags;   // sorted names, bit = index
     std::vector<std::string> events;  // sorted names, id = index + 1
+    u32 numbering = 0;                // changes when lines or flags are numbered differently (set by the composed system)
 
     u32 line(std::string_view conversation) const { // first line of a conversation, or kEnd
         for (u32 i = 0; i < ids.size(); ++i)

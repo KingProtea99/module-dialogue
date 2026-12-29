@@ -2,10 +2,10 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.5.0, engine 0.9.74 or later (named events and files of a system), requires the engine module `ui`
+- Version 0.6.0, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui`, `audio` and `asset`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
-- Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`
+- Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
 - UI: `modules/dialogue/ui/dialogue_box.ui` (view model `dialogue::DialogueVm`, actions `dialogue.next`, `dialogue.choose`)
 
 ## In the editor
@@ -34,7 +34,7 @@ Guard: What business do you have here?          "Speaker: text"; ": text" (or te
 Guard: Then move along.                         where every choice without a jump or end goes on
 ```
 
-- On a line: `<<event name>>`, `<<set flag>>` / `<<set !flag>>`, `<<jump conversation>>`, `<<end>>`. On a choice: `<<if flag>>` / `<<if !flag>>`, `<<set flag>>`, `<<jump>>`, `<<end>>` (also as the first line of its body).
+- On a line: `<<event name>>`, `<<set flag>>` / `<<set !flag>>`, `<<jump conversation>>`, `<<end>>`, `<<voice sound>>` ("Voices and faces"). On a choice: `<<if flag>>` / `<<if !flag>>`, `<<set flag>>`, `<<jump>>`, `<<end>>` (also as the first line of its body).
 - A choice's lines are indented under it (tabs count as 4 spaces) and may have choices of their own. A conversation ends at its last line; it never runs into the next `===`.
 - Speakers and texts are looked up in `assets/strings/<lang>.txt`; one that isn't there is shown as written. Text may use the UI's style tags (`<1>red</1>`); the reveal never cuts a tag in half.
 - Double-click a script in the editor's asset browser to edit it; saving checks it and lists problems as `file(line): message`.
@@ -134,6 +134,21 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 }
 ```
 
+## Voices and faces
+
+`<<voice guard.halt>>` on a line plays the sound event `guard.halt` (assets/audio) when the line appears, and it fades out when the conversation goes on. With `mouth true` in the event, the lips take the shape of the vowels in the recording, in any language. A line without a voice moves the speaker's lips while its letters appear.
+
+```cpp
+// view/, every frame after m_dialogue.update(). guardPosition: nullptr if the sound has no place
+const dialogue::Speech& speech = m_dialogue.speak(ctx.audio, world.systems, world.state.parts, viewTime, &guardPosition);
+// where the guard is drawn (render::addDeformed takes the weights)
+asset::restMorphs(model.morphs, weights);
+asset::setMorph(model.morphs, weights, "blink", asset::blinkWeight(viewTime, id.slot));
+if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth());
+```
+
+`speaks` takes the speaker as the script writes it. The model needs shape keys for a mouth: `asset::setMouth` knows the names of VRM, Oculus, VRChat, VRoid, MMD and ARKit faces, or takes one key called `mouthOpen`. Without the box, `dialogue::Speech::update` does the same for a game's own `Dialogue`.
+
 ## Rules
 
 - The state holds only integers (line index, tick, who), so it hashes and rolls back. The reveal is view-only: a press while text is still appearing finishes it locally and sends nothing, so peers never disagree about it.
@@ -152,10 +167,12 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 | `isOpen`, `waitingForChoice`, `visibleChoices` | Queries |
 | `test`, `put` (`Flags`) | The game's own flag checks and changes |
 | `fill`, `press` (`DialogueView.h`) | View model and the "next" press |
+| `Box::speak`, `Speech` (`DialogueSpeech.h`) | A line's voice, who speaks and how the mouth moves |
 | `countChars`, `prefix`, `textOf` | Reveal helpers |
 
 ## Version history
 
+- 0.6.0: `<<voice sound>>` plays a recording with a line, and the speaker's mouth moves (`view/DialogueSpeech.h`)
 - 0.5.0: actions `set` and `clear`, so flow rows can change story flags (a finished quest opens a choice)
 - 0.4.0: the system `dialogue` for module composition (`sim/DialogueSystem.h`), the dialogue box as one object (`view/DialogueBox.h`)
 - 0.3.1: short summary, features, Korean text, cover and demo clip for the registry site

@@ -4,6 +4,7 @@
 // Demo and Scripts windows.
 #include "dialogue/view/DialogueView.h"
 
+#include "mealkit/asset/Deform.h"
 #include "mealkit/editor/ModuleDemo.h"
 
 namespace dialogue::editor {
@@ -44,7 +45,11 @@ public:
                 ImGui::TextDisabled(m_script.nodes.empty() ? "Nothing to play" : "The conversation is over");
                 if (!m_script.nodes.empty() && mealkit::editor::ModuleDemo::button("Talk again")) start(m_first);
             } else {
-                if (m_vm.hasSpeaker) ImGui::TextColored(mkkit::accentHover(), "%s", m_vm.speaker.c_str());
+                if (m_vm.hasSpeaker) {
+                    drawFace(m_reveal.done() ? mealkit::asset::MouthShape{} : mealkit::asset::talkShape(ImGui::GetTime(), m_talk.line));
+                    ImGui::SameLine();
+                    ImGui::TextColored(mkkit::accentHover(), "%s", m_vm.speaker.c_str());
+                }
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextUnformatted(m_vm.text.c_str());
                 ImGui::PopTextWrapPos();
@@ -88,6 +93,19 @@ public:
     }
 
 private:
+    // The speaker's mouth, as dialogue::Speech gives it to a model's shape keys
+    static void drawFace(const mealkit::asset::MouthShape& m) {
+        const float size = ImGui::GetTextLineHeight() * 2.5f;
+        const ImVec2 at = ImGui::GetCursorScreenPos(), middle(at.x + size * 0.5f, at.y + size * 0.5f);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImU32 skin = ImGui::GetColorU32(ImGuiCol_FrameBgActive), ink = ImGui::GetColorU32(ImGuiCol_Text);
+        draw->AddCircleFilled(middle, size * 0.5f, skin, 32);
+        for (const float side : {-0.17f, 0.17f}) draw->AddCircleFilled(ImVec2(middle.x + side * size, middle.y - size * 0.1f), size * 0.045f, ink, 12);
+        const float wide = 0.14f + 0.08f * m.i + 0.05f * m.e - 0.07f * m.u - 0.04f * m.o; // spread for ee, round for oo
+        const float tall = 0.012f + 0.13f * m.a + 0.05f * m.i + 0.06f * m.u + 0.08f * m.e + 0.11f * m.o;
+        draw->AddEllipseFilled(ImVec2(middle.x, middle.y + size * 0.2f), ImVec2(wide * size, tall * size), ink, 0.0f, 24);
+        ImGui::Dummy(ImVec2(size, size));
+    }
     void take(const Step& s) { m_event = s.event; }
     std::string conversationOf(u32 node) const { // "guard.ask-3" -> "guard.ask"
         while (node > 0 && m_script.ids[node].find_last_of('-') != std::string::npos && m_script.ids[node - 1].rfind(base(node), 0) == 0) --node;

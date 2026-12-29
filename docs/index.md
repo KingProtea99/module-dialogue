@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.4.0, engine 0.9.74 or later (named events and files of a system), requires the engine module `ui`
+- Version 0.5.0, engine 0.9.74 or later (named events and files of a system), requires the engine module `ui`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`
@@ -51,7 +51,7 @@ System `dialogue`, a match system: one conversation for the whole match, the sam
 | Rows | `assets/dialogue/*.dialogue` ("Writing scripts" below) |
 | Scene objects | none |
 | Events | `dialogue.start`, `dialogue.event` (an `<<event name>>` of a script; `from` names which one), `dialogue.end` |
-| Actions | `dialogue.start` (`with` names the conversation), `dialogue.next`, `dialogue.choose` (`amount`: 0 is the first choice), `dialogue.close` |
+| Actions | `dialogue.start` (`with` names the conversation), `dialogue.next`, `dialogue.choose` (`amount`: 0 is the first choice), `dialogue.close`, `dialogue.set` and `dialogue.clear` (`with` names a story flag of the scripts) |
 | UI bindings | `dialogue::DialogueVm`, actions `dialogue.next` and `dialogue.choose`, in `modules/dialogue/ui/dialogue_box.ui` |
 | Rule conditions and effects | none |
 
@@ -67,6 +67,16 @@ from give_tough
 run effects.apply
 target All
 amount 4
+```
+
+A story flag set by a row opens a choice that waits for it. With the `quest` module, this lets the guard offer a reward once the quest is done (`-> The logs are here. <<if wood_done>>` in the script):
+
+```
+row wood_reported
+when quest.completed
+from gather_wood
+run dialogue.set
+with wood_done
 ```
 
 `pwsh tools/kit.ps1 add dialogue -Project <folder>` adds the system, a first conversation and the row that starts it.
@@ -146,6 +156,7 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 
 ## Version history
 
+- 0.5.0: actions `set` and `clear`, so flow rows can change story flags (a finished quest opens a choice)
 - 0.4.0: the system `dialogue` for module composition (`sim/DialogueSystem.h`), the dialogue box as one object (`view/DialogueBox.h`)
 - 0.3.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.3.0: demo in the editor, and the Scripts window (`editor/`)

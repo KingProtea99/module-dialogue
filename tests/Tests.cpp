@@ -233,7 +233,7 @@ A: dup
         };
         const char* const text = "@format dialogue 1\n=== hello\nGuard: One. <<event wave>>\nGuard: Two?\n-> Yes <<set yes>>\n-> No\nGuard: Bye.\n";
         std::shared_ptr<const Script> script = loadText(text);
-        CHECK(problems.empty() && names.with == std::vector<std::string>{"hello"} && names.events == std::vector<std::string>{"wave"});
+        CHECK(problems.empty() && (names.with == std::vector<std::string>{"hello", "yes"}) && names.events == std::vector<std::string>{"wave"});
         Tuning tuning;
         std::vector<mealkit::systems::Event> events;
         Context c;
@@ -273,6 +273,14 @@ A: dup
             if (!choiceTick && t.talk.line == 2) choiceTick = c.tick;
         }
         CHECK(lineTick == from + 5 && choiceTick == lineTick + 8 && c.tick == choiceTick + 5 && happened({"end"}));
+
+        // Flow rows turn story flags on and off (a finished quest opens a choice)
+        const u8 yes = script->flag("yes");
+        c.name = "yes";
+        CHECK(!act(4) && act(5) && !test(t.story, yes) && !act(5) && act(4) && test(t.story, yes) && happened({}));
+        c.name = "maybe";
+        CHECK(!act(4) && !act(5));
+        c.name = "hello";
 
         // Scripts edited during the match: other line numbers close the conversation, other words don't
         tuning = {};

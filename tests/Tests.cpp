@@ -1,5 +1,6 @@
 // Dialogue module tests: script parsing and building, lines, choices with flags, events, errors, hashing, typewriter and view model.
 #include "dialogue/sim/Dialogue.h"
+#include "dialogue/sim/DialogueSystem.h"
 #include "dialogue/view/DialogueView.h"
 
 #include "mealkit/core/Hash.h"
@@ -217,6 +218,75 @@ A: dup
     fill(vm, rv, dv, s, fv, strings, 0.0f, 0.0f);
     CHECK(vm.revealed && vm.hasChoices && vm.choicesCount == 2 && vm.choices[0].text == "Just looking." && !vm.canContinue);
     CHECK(press(rv, dv, s, fv) == Press::None);
+
+    // ---- Composed (game.compose `kind Match`, `use dialogue`): what a flow row and a player's press do
+    {
+        using namespace mealkit::systems;
+        const Info* info = mealkit::systems::find("dialogue");
+        CHECK(info && info->match && info->load);
+        FileNames names;
+        std::vector<std::string> problems;
+        const auto loadText = [&](const char* text) {
+            problems.clear();
+            names = {};
+            return std::static_pointer_cast<const Script>(info->load({{"dialogue/a.dialogue", text}}, names, problems));
+        };
+        const char* const text = "@format dialogue 1\n=== hello\nGuard: One. <<event wave>>\nGuard: Two?\n-> Yes <<set yes>>\n-> No\nGuard: Bye.\n";
+        std::shared_ptr<const Script> script = loadText(text);
+        CHECK(problems.empty() && names.with == std::vector<std::string>{"hello"} && names.events == std::vector<std::string>{"wave"});
+        Tuning tuning;
+        std::vector<mealkit::systems::Event> events;
+        Context c;
+        c.tuning = &tuning;
+        c.events = &events;
+        c.data = script.get();
+        c.tick = 10;
+        Talk t;
+        const u8 live = 1;
+        const auto act = [&](u32 action, float amount = 1.0f) { return info->act(c, &t, 0, action, amount); }; // start, next, choose, close
+        const auto happened = [&](std::vector<const char*> expected) {
+            bool same = events.size() == expected.size();
+            for (size_t i = 0; same && i < events.size(); ++i) same = std::string(info->events[events[i].event]) == expected[i];
+            events.clear();
+            return same;
+        };
+        info->init(c, &t, 0);
+        c.name = "nobody";
+        CHECK(!act(0) && happened({})); // no such conversation
+        c.name = "hello";
+        CHECK(act(0) && isOpen(t.talk) && events.size() == 2 && std::string(events[1].name) == "wave" && happened({"start", "event"}));
+        CHECK(act(1) && t.talk.line == 1 && !act(1)); // a choice waits
+        CHECK(!act(2, 5.0f) && !act(2, -1.0f) && act(2, 0.0f) && test(t.story, script->flag("yes")) && happened({}));
+        CHECK(act(1) && !isOpen(t.talk) && happened({"end"}) && !act(1) && !act(3));
+
+        // Nobody presses: lineTime and choiceTime carry it on
+        tuning.lineTime.value = 5;
+        tuning.choiceTime.value = 8;
+        CHECK(act(0));
+        events.clear();
+        const u32 from = c.tick;
+        u32 lineTick = 0, choiceTick = 0;
+        while (isOpen(t.talk) && c.tick < from + 100) {
+            ++c.tick;
+            info->step(c, &t, &live, 1);
+            if (!lineTick && t.talk.line == 1) lineTick = c.tick;
+            if (!choiceTick && t.talk.line == 2) choiceTick = c.tick;
+        }
+        CHECK(lineTick == from + 5 && choiceTick == lineTick + 8 && c.tick == choiceTick + 5 && happened({"end"}));
+
+        // Scripts edited during the match: other line numbers close the conversation, other words don't
+        tuning = {};
+        CHECK(act(0));
+        events.clear();
+        const std::shared_ptr<const Script> reworded = loadText("@format dialogue 1\n=== hello\nGuard: 1. <<event wave>>\nGuard: 2?\n-> Yes <<set yes>>\n-> No\nGuard: Bye.\n");
+        c.data = reworded.get();
+        info->step(c, &t, &live, 1);
+        CHECK(isOpen(t.talk) && happened({}));
+        const std::shared_ptr<const Script> longer = loadText("@format dialogue 1\n=== before\nA: New.\n=== hello\nGuard: One.\n");
+        c.data = longer.get();
+        info->step(c, &t, &live, 1);
+        CHECK(!isOpen(t.talk) && happened({"end"}));
+    }
 
     std::printf(g_failed ? "dialogue tests: %d failed\n" : "dialogue tests: all passed\n", g_failed);
     return g_failed ? 1 : 0;

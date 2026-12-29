@@ -2,10 +2,10 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.3.1, engine 0.9.28 or later (the `dialogue` kind folder and its content hash), no required modules
+- Version 0.4.0, engine 0.9.74 or later (named events and files of a system), requires the engine module `ui`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
-- Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), screen: `view/DialogueView.h`
+- Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`
 - UI: `modules/dialogue/ui/dialogue_box.ui` (view model `dialogue::DialogueVm`, actions `dialogue.next`, `dialogue.choose`)
 
 ## In the editor
@@ -39,6 +39,50 @@ Guard: Then move along.                         where every choice without a jum
 - Speakers and texts are looked up in `assets/strings/<lang>.txt`; one that isn't there is shown as written. Text may use the UI's style tags (`<1>red</1>`); the reveal never cuts a tag in half.
 - Double-click a script in the editor's asset browser to edit it; saving checks it and lists problems as `file(line): message`.
 - The files are in the content hash (`game::hashSimFiles`): players whose scripts differ are refused when they join.
+
+## Designer surface
+
+System `dialogue`, a match system: one conversation for the whole match, the same on every screen. Any player can press next or choose; with two presses at once the first one counts and the other does nothing. The scripts are every file in `assets/dialogue`, read when a match starts (and again when a file is saved during solo play in the editor).
+
+| | |
+|---|---|
+| Attaches to | `kind Match` |
+| Numbers | `lineTime`: a line goes on by itself after this many seconds (0: a player presses). `choiceTime`: the first choice is taken after this many (0: wait). `charsPerSecond`: letters shown per second (0: the whole line at once) |
+| Rows | `assets/dialogue/*.dialogue` ("Writing scripts" below) |
+| Scene objects | none |
+| Events | `dialogue.start`, `dialogue.event` (an `<<event name>>` of a script; `from` names which one), `dialogue.end` |
+| Actions | `dialogue.start` (`with` names the conversation), `dialogue.next`, `dialogue.choose` (`amount`: 0 is the first choice), `dialogue.close` |
+| UI bindings | `dialogue::DialogueVm`, actions `dialogue.next` and `dialogue.choose`, in `modules/dialogue/ui/dialogue_box.ui` |
+| Rule conditions and effects | none |
+
+```
+row host_hello
+when matchflow.roundStart
+run dialogue.start
+with host.hello
+
+row host_tough
+when dialogue.event
+from give_tough
+run effects.apply
+target All
+amount 4
+```
+
+`pwsh tools/kit.ps1 add dialogue -Project <folder>` adds the system, a first conversation and the row that starts it.
+
+The game's code does this once:
+
+```cpp
+// sim/, where commands are handled
+if (dialogue::DialogueInput in; c.read(in)) dialogue::input(systems, state.parts, in, state.tick);
+// view/, every frame (dialogue::Box m_dialogue)
+if (const auto press = m_dialogue.update(ctx.ui, ctx.strings, world.systems, world.state.parts, dt)) sim::sendCommand(session, *press);
+// and when the match ends
+m_dialogue.stop(ctx.ui);
+```
+
+A conversation per character, or one that only some players see, isn't what the system does: use the functions under "Adding" for that.
 
 ## Adding
 
@@ -102,5 +146,6 @@ for (const mealkit::ui::Action& a : ctx.ui.actions()) {
 
 ## Version history
 
+- 0.4.0: the system `dialogue` for module composition (`sim/DialogueSystem.h`), the dialogue box as one object (`view/DialogueBox.h`)
 - 0.3.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.3.0: demo in the editor, and the Scripts window (`editor/`)

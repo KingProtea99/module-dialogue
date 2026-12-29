@@ -15,7 +15,7 @@
 //       Guard: Very well. <<event open_gate>>      the choice's lines, indented; afterwards the script goes on after the choices
 //       <<end>>                                    a command line applies to the line above it (or to the choice before its first line)
 //   -> Never mind.
-//   Guard: Then move along. <<set met_guard>>      <<event name>> <<set flag>> <<set !flag>> <<jump conversation>> <<end>>
+//   Guard: Then move along. <<set met_guard>>      <<event name>> <<set flag>> <<set !flag>> <<jump conversation>> <<end>> <<voice sound>>
 // A conversation ends at its last line; it never runs into the next ===.
 namespace dialogue {
 
@@ -27,7 +27,7 @@ struct Choice;
 
 struct Line {
     std::string where; // "path(line)" for problems
-    std::string speaker, text, event, set;
+    std::string speaker, text, event, set, voice;
     std::string jump; // conversation name, "end", or "" (go on)
     std::vector<Choice> choices;
 };
@@ -118,10 +118,14 @@ inline void applyLine(const std::string& where, src::Line& line, const std::vect
             if (!validFlag(c.value)) errors.push_back(where + ": bad flag name '" + c.value + "'");
             else if (!line.set.empty()) errors.push_back(where + ": a line sets one flag");
             else line.set = c.value;
+        } else if (c.name == "voice") {
+            if (!validName(c.value)) errors.push_back(where + ": bad sound name '" + c.value + "'");
+            else if (!line.voice.empty()) errors.push_back(where + ": a line has one voice");
+            else line.voice = c.value;
         } else if (c.name == "jump" || c.name == "end") {
             target(where, c, line.jump, errors);
         } else {
-            errors.push_back(where + ": <<" + c.name + ">> doesn't go on a line (event, set, jump, end)");
+            errors.push_back(where + ": <<" + c.name + ">> doesn't go on a line (event, set, jump, end, voice)");
         }
     }
 }

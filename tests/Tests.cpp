@@ -282,6 +282,15 @@ A: dup
         CHECK(!act(4) && !act(5));
         c.name = "hello";
 
+        // The recording of a line: kept for the view, one per line
+        {
+            Script voiced;
+            std::vector<std::string> problems;
+            CHECK(make(voiced, "@format dialogue 1\n=== a\nGuard: Halt. <<voice guard.halt>> <<event stop>>\nGuard: Go.\n", problems) && problems.empty());
+            CHECK(voiced.nodes.size() == 2 && voiced.nodes[0].voice == "guard.halt" && voiced.nodes[1].voice.empty() && voiced.nodes[0].text == "Halt.");
+            CHECK(!make(voiced, "@format dialogue 1\n=== a\nGuard: Halt. <<voice a>> <<voice b>>\nGuard: Go. <<voice>>\n-> Yes <<voice a>>\n", problems) && problems.size() == 3);
+        }
+
         // Scripts edited during the match: other line numbers close the conversation, other words don't
         tuning = {};
         CHECK(act(0));

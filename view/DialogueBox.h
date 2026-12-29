@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dialogue/sim/DialogueSystem.h"
+#include "dialogue/view/DialogueSpeech.h"
 #include "dialogue/view/DialogueView.h"
 
 #include "mealkit/ui/Ui.h"
@@ -10,6 +11,7 @@
 // The dialogue box of a game that composes `dialogue` (game.compose, `kind Match`): opens the screen when a conversation starts,
 // fills it every frame and turns button presses into the command the game sends. One per GameSession, reset at match end:
 //   if (const auto press = m_dialogue.update(ctx.ui, ctx.strings, world.systems, world.state.parts, dt)) sim::sendCommand(session, *press);
+//   const dialogue::Speech& speech = m_dialogue.speak(ctx.audio, world.systems, world.state.parts, viewTime);   // voices and the speaker's face
 //   m_dialogue.stop(ctx.ui);
 namespace dialogue {
 
@@ -42,6 +44,16 @@ public:
         }
         return out;
     }
+    // After update(): plays the line's <<voice>> and says how the speaker's mouth moves (DialogueSpeech.h). at: where the speaker stands, for a
+    // sound with a place. Call it every frame, also while nothing is open: a voice stops when its conversation closes
+    const Speech& speak(mealkit::audio::Engine& audio, const mealkit::systems::Runner& systems, const mealkit::systems::ComponentStore& parts,
+                        mealkit::f64 seconds, const mealkit::Vec3* at = nullptr) {
+        const Talk* t = talkOf(parts);
+        const Script* s = systems.fileData<Script>("dialogue");
+        if (t && s) m_speech.update(audio, t->talk, *s, m_reveal, seconds, at);
+        else m_speech.stop(audio);
+        return m_speech;
+    }
     void stop(mealkit::ui::System& ui) {
         if (m_screen) ui.close(m_screen);
         m_screen = 0;
@@ -62,6 +74,7 @@ private:
     mealkit::ui::ScreenId m_screen = 0;
     DialogueVm m_vm;
     Reveal m_reveal;
+    Speech m_speech;
 };
 
 } // namespace dialogue

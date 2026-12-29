@@ -5,73 +5,86 @@
 board dialogue_box 1920 1080
   navigation
   firstFocus box
-  frame box
-    pos 160 740
-    size 1600 300
-    constraints center bottom
+  # The box stands at the bottom, 300 high, and grows upward when the line and the choices need more
+  frame place
+    pos 160 40
+    size 1600 1000
+    constraints center topbottom
     visible open
     layout column
-    gap 14
-    padding 28 40
-    fill $panel
-    stroke 2 $panelStroke
-    radius 16
-    shadow 0 12 40 0 #000000AA
-    button dialogue.next
-    disabled hasChoices
-    text speaker
-      content {speaker}
-      visible hasSpeaker
-      fontSize 28
-      color $accent
-    end
-    text line
-      size fill fill
-      content {text}
-      fontSize 30
-      color $text
-    end
-    frame footer
+    justify end
+    frame box
       size fill hug
-      layout row
-      align end
-      gap 16
-      frame choices
+      min - 300
+      layout column
+      justify space-between
+      gap 14
+      padding 28 40
+      fill $panel
+      stroke 2 $panelStroke
+      radius 16
+      shadow 0 12 40 0 #000000AA
+      button dialogue.next
+      disabled hasChoices
+      frame words
         size fill hug
         layout column
-        gap 8
-        visible hasChoices
-        list choices
-        frame choice
-          size fill 52
-          layout row
-          align center
-          padding 0 20
-          fill $button
-          stroke 1 $panelStroke
-          radius 10
-          button dialogue.choose
-          on hover fill $buttonHover
-          on focus stroke 2 $accent
-          text label
-            size fill hug
-            content {text}
-            fontSize 26
-            color $text
-            maxLines 1
-            overflow ellipsis
-          end
+        gap 14
+        text speaker
+          content {speaker}
+          visible hasSpeaker
+          fontSize 28
+          color $accent
+        end
+        text line
+          size fill hug
+          content {text}
+          fontSize 30
+          color $text
         end
       end
-      frame spacer
-        size fill 1
-        visible !hasChoices
-      end
-      text more
-        key dialogue.continue
-        visible canContinue
-        fontSize 22
-        color $textDim
+      frame footer
+        size fill hug
+        layout row
+        align end
+        gap 16
+        frame choices
+          size fill hug
+          layout column
+          gap 8
+          visible hasChoices
+          list choices
+          frame choice
+            size fill 52
+            layout row
+            align center
+            padding 0 20
+            fill $button
+            stroke 1 $panelStroke
+            radius 10
+            button dialogue.choose
+            on hover fill $buttonHover
+            on focus stroke 2 $accent
+            text label
+              size fill hug
+              content {text}
+              fontSize 26
+              color $text
+              maxLines 1
+              overflow ellipsis
+            end
+          end
+        end
+        frame spacer
+          size fill 1
+          visible !hasChoices
+        end
+        text more
+          key dialogue.continue
+          visible canContinue
+          fontSize 22
+          color $textDim
+        end
       end
     end
   end

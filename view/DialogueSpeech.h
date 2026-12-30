@@ -2,6 +2,7 @@
 
 #include "dialogue/view/DialogueView.h"
 
+#if MEALKIT_HAS_AUDIO // a game without the audio engine module has no voices and no Speech
 #include "mealkit/asset/Deform.h"
 #include "mealkit/audio/Audio.h"
 
@@ -66,3 +67,4 @@ private:
 };
 
 } // namespace dialogue
+#endif // MEALKIT_HAS_AUDIO

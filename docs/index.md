@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
 
-- Version 0.6.1, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui`, `audio` and `asset`
+- Version 0.6.2, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
@@ -172,6 +172,7 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
+- 0.6.2: a game without the `audio` module can use dialogue again (0.6.0 and 0.6.1 needed it)
 - 0.6.1: the dialogue box grows with a long line and its choices; before, three choices covered the line
 - 0.6.0: `<<voice sound>>` plays a recording with a line, and the speaker's mouth moves (`view/DialogueSpeech.h`)
 - 0.5.0: actions `set` and `clear`, so flow rows can change story flags (a finished quest opens a choice)

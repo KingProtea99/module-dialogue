@@ -1,7 +1,7 @@
 # MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
 @format module 1
 name dialogue
-version 0.6.1
+version 0.6.2
 engine 0.9
 title Dialogue
 summary Branching conversations written as text scripts, with a dialogue box
@@ -11,4 +11,4 @@ summary.ko 텍스트 스크립트로 쓰는 분기 대화와 대화 상자
 features.ko 선택지, 플래그, 이벤트 | 코드 없이 게임 데이터로 시작 | 한 글자씩 나오는 텍스트 | 바로 쓰는 대화 상자
 tags gameplay ui dialogue
 icon ui
-requires asset 0.20 audio 0.1.19 ui 0.1
+requires asset 0.20 ui 0.1

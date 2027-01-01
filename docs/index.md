@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, portraits with faces and poses, a typewriter reveal, and a dialogue box `.ui` with a log and skip.
 
-- Version 0.7.0, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
+- Version 0.7.1, engine 0.9.104 or later (the log scrolls through the ui module), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
@@ -199,6 +199,7 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
+- 0.7.1: a game with the box links again in the Windows editor. Needs engine 0.9.104 (module `ui` 0.10.2)
 - 0.7.0: portraits (`portrait` lines, `<<face>>`, `<<pose>>`), a log and skip in the box. `Dialogue` has a new field (`picked`), so recordings of games with dialogue have to be made again
 - 0.6.2: a game without the `audio` module can use dialogue again (0.6.0 and 0.6.1 needed it)
 - 0.6.1: the dialogue box grows with a long line and its choices; before, three choices covered the line

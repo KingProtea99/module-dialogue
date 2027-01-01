@@ -199,6 +199,7 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
+- 0.7.2: the game text in Japanese, Chinese (Simplified and Traditional), Spanish, French, German and Brazilian Portuguese (machine translated)
 - 0.7.1: a game with the box links again in the Windows editor. Needs engine 0.9.104 (module `ui` 0.10.2)
 - 0.7.0: portraits (`portrait` lines, `<<face>>`, `<<pose>>`), a log and skip in the box. `Dialogue` has a new field (`picked`), so recordings of games with dialogue have to be made again
 - 0.6.2: a game without the `audio` module can use dialogue again (0.6.0 and 0.6.1 needed it)

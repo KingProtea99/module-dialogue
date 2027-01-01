@@ -1,0 +1,7 @@
+@format strings 1
+dialogue.continue = Siguiente ▼
+dialogue.skip = Omitir ▶▶
+dialogue.skipping = Dejar de omitir
+dialogue.log = Historial
+dialogue.close = Cerrar
+dialogue.logTitle = Historial de conversación

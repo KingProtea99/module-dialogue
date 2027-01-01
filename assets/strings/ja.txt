@@ -1,0 +1,7 @@
+@format strings 1
+dialogue.continue = 次へ ▼
+dialogue.skip = スキップ ▶▶
+dialogue.skipping = スキップ停止
+dialogue.log = ログ
+dialogue.close = 閉じる
+dialogue.logTitle = 会話ログ

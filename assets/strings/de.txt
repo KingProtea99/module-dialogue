@@ -1,0 +1,7 @@
+@format strings 1
+dialogue.continue = Weiter ▼
+dialogue.skip = Überspringen ▶▶
+dialogue.skipping = Stopp
+dialogue.log = Verlauf
+dialogue.close = Schließen
+dialogue.logTitle = Gesprächsverlauf

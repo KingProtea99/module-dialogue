@@ -1,6 +1,7 @@
 # MealKit UI (hand-written): dialogue box at the bottom of the screen (dialogue module). View model: dialogue::DialogueVm
 # (modules/dialogue/view/DialogueView.h). Actions: dialogue.next (the box, while no choice is shown), dialogue.choose (a choice;
-# the action's list index is the choice index for dialogue::choose). Text: modules/dialogue/strings (a project line with the same key wins).
+# the action's list index is the choice index for dialogue::choose), dialogue.skip, dialogue.log. Portraits stand above the box
+# (drawn whole inside their space, so tall pictures work best). Text: modules/dialogue/strings (a project line with the same key wins).
 @format ui 1
 board dialogue_box 1920 1080
   navigation
@@ -10,9 +11,27 @@ board dialogue_box 1920 1080
     pos 160 40
     size 1600 1000
     constraints center topbottom
-    visible open
+    visible !logOpen
     layout column
     justify end
+    frame portraits
+      size fill fill
+      layout row
+      justify space-between
+      visible open
+      image leftPortrait
+        size 520 fill
+        src {leftPortrait}
+        fit contain
+        brightnessField leftShade
+      end
+      image rightPortrait
+        size 520 fill
+        src {rightPortrait}
+        fit contain
+        brightnessField rightShade
+      end
+    end
     frame box
       size fill hug
       min - 300
@@ -24,6 +43,7 @@ board dialogue_box 1920 1080
       stroke 2 $panelStroke
       radius 16
       shadow 0 12 40 0 #000000AA
+      visible open
       button dialogue.next
       disabled hasChoices
       frame words
@@ -85,6 +105,127 @@ board dialogue_box 1920 1080
           fontSize 22
           color $textDim
         end
+        frame skip
+          size hug 44
+          layout row
+          align center
+          padding 0 18
+          radius 10
+          stroke 1 $panelStroke
+          visible canSkip
+          button dialogue.skip
+          on hover fill $buttonHover
+          on focus stroke 2 $accent
+          text skipLabel
+            key dialogue.skip
+            visible !skipping
+            fontSize 22
+            color $textDim
+          end
+          text skippingLabel
+            key dialogue.skipping
+            visible skipping
+            fontSize 22
+            color $accent
+          end
+        end
+        frame logButton
+          size hug 44
+          layout row
+          align center
+          padding 0 18
+          radius 10
+          stroke 1 $panelStroke
+          button dialogue.log
+          on hover fill $buttonHover
+          on focus stroke 2 $accent
+          text logLabel
+            key dialogue.log
+            fontSize 22
+            color $textDim
+          end
+        end
+      end
+    end
+  end
+  # The log covers the middle of the screen, over the box
+  frame logPanel
+    pos 260 60
+    size 1400 960
+    constraints center topbottom
+    visible logOpen
+    layout column
+    gap 16
+    padding 28 40
+    fill $panel
+    stroke 2 $panelStroke
+    radius 16
+    shadow 0 12 40 0 #000000AA
+    frame logHead
+      size fill hug
+      layout row
+      align center
+      justify space-between
+      text logTitle
+        key dialogue.logTitle
+        fontSize 30
+        color $accent
+      end
+      frame logClose
+        size hug 48
+        layout row
+        align center
+        padding 0 22
+        radius 10
+        fill $button
+        stroke 1 $panelStroke
+        button dialogue.log
+        on hover fill $buttonHover
+        on focus stroke 2 $accent
+        text closeLabel
+          key dialogue.close
+          fontSize 22
+          color $text
+        end
+      end
+    end
+    frame logLines
+      size fill fill
+      layout column
+      scroll
+      frame logItems
+        size fill hug
+        layout column
+        gap 14
+        list log
+        frame logRow
+          size fill hug
+          layout column
+          gap 2
+          text logSpeaker
+            content {speaker}
+            visible hasSpeaker
+            fontSize 22
+            color $accent
+          end
+          text logText
+            size fill hug
+            content {text}
+            visible !isChoice
+            fontSize 26
+            color $text
+          end
+          text logChoice
+            size fill hug
+            content ▶ {text}
+            visible isChoice
+            fontSize 26
+            color $textDim
+          end
+        end
+      end
+      frame logEnd
+        size fill 1
       end
     end
   end

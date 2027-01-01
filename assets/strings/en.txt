@@ -1,3 +1,8 @@
 # Dialogue module text. Read under the project's assets/strings/en.txt: a project line with the same key wins.
 @format strings 1
 dialogue.continue = Next ▼
+dialogue.skip = Skip ▶▶
+dialogue.skipping = Stop skipping
+dialogue.log = Log
+dialogue.close = Close
+dialogue.logTitle = Conversation log

@@ -17,6 +17,12 @@
 //   -> Never mind.
 //   Guard: Then move along. <<set met_guard>>      <<event name>> <<set flag>> <<set !flag>> <<jump conversation>> <<end>> <<voice sound>>
 // A conversation ends at its last line; it never runs into the next ===.
+//
+// Portraits are declared before the first === of any file, and count for every file. The path is under assets/ (no spaces); `right`
+// puts that speaker on the right side of the screen. A line picks the picture with <<face name>> and <<pose name>>:
+//   portrait Guard = textures/portraits/guard.png
+//   portrait Guard [angry] = textures/portraits/guard_angry.png
+//   portrait Hero = textures/portraits/hero.png right
 namespace dialogue {
 
 using mealkit::u32;
@@ -27,7 +33,7 @@ struct Choice;
 
 struct Line {
     std::string where; // "path(line)" for problems
-    std::string speaker, text, event, set, voice;
+    std::string speaker, text, event, set, voice, face, pose;
     std::string jump; // conversation name, "end", or "" (go on)
     std::vector<Choice> choices;
 };
@@ -43,11 +49,21 @@ struct Conversation {
     std::vector<Line> lines;
 };
 
+// One picture of a speaker
+struct Portrait {
+    std::string where;
+    std::string speaker; // as the lines write it
+    std::string look;    // "", "<face>", "<pose>" or "<pose> <face>"
+    std::string path;    // under assets/
+    bool right = false;
+};
+
 } // namespace src
 
 // Parsed conversations of every file, in the order the files were added (add them in listAssetFiles order: the same on every peer)
 struct Sources {
     std::vector<src::Conversation> conversations;
+    std::vector<src::Portrait> portraits;
 };
 
 namespace detail {
@@ -122,10 +138,15 @@ inline void applyLine(const std::string& where, src::Line& line, const std::vect
             if (!validName(c.value)) errors.push_back(where + ": bad sound name '" + c.value + "'");
             else if (!line.voice.empty()) errors.push_back(where + ": a line has one voice");
             else line.voice = c.value;
+        } else if (c.name == "face" || c.name == "pose") {
+            std::string& out = c.name == "face" ? line.face : line.pose;
+            if (!validName(c.value)) errors.push_back(where + ": bad " + c.name + " name '" + c.value + "'");
+            else if (!out.empty()) errors.push_back(where + ": a line has one " + c.name);
+            else out = c.value;
         } else if (c.name == "jump" || c.name == "end") {
             target(where, c, line.jump, errors);
         } else {
-            errors.push_back(where + ": <<" + c.name + ">> doesn't go on a line (event, set, jump, end, voice)");
+            errors.push_back(where + ": <<" + c.name + ">> doesn't go on a line (event, set, jump, end, voice, face, pose)");
         }
     }
 }
@@ -146,6 +167,35 @@ inline void applyChoice(const std::string& where, src::Choice& choice, const std
             errors.push_back(where + ": <<" + c.name + ">> doesn't go on a choice (if, set, jump, end)");
         }
     }
+}
+
+// "portrait Guard [angry] = textures/guard_angry.png right"
+inline bool portrait(const Row& r, Sources& sources, std::vector<std::string>& errors) {
+    std::string_view rest;
+    if (mealkit::text::firstWord(r.text, rest) != "portrait") return false;
+    const size_t equals = rest.find('=');
+    src::Portrait p;
+    p.where = r.where;
+    std::string_view who = equals == std::string_view::npos ? std::string_view() : mealkit::text::trim(rest.substr(0, equals));
+    if (const size_t open = who.find('['); open != std::string_view::npos && who.back() == ']') {
+        std::string_view look = mealkit::text::trim(who.substr(open + 1, who.size() - open - 2)), second;
+        const std::string_view first = mealkit::text::firstWord(look, second);
+        p.look = std::string(first);
+        if (!second.empty()) p.look += " " + std::string(second);
+        if (!validName(first) || (!second.empty() && !validName(second))) errors.push_back(r.where + ": bad look name in [" + std::string(look) + "]");
+        who = mealkit::text::trim(who.substr(0, open));
+    }
+    std::string_view side;
+    const std::string_view path = equals == std::string_view::npos ? std::string_view() : mealkit::text::firstWord(mealkit::text::trim(rest.substr(equals + 1)), side);
+    if (who.empty() || path.empty() || (!side.empty() && side != "left" && side != "right")) {
+        errors.push_back(r.where + ": write 'portrait Speaker [look] = path/under/assets.png' (then 'right' for the right side)");
+        return true;
+    }
+    p.speaker = std::string(who);
+    p.path = std::string(path);
+    p.right = side == "right";
+    sources.portraits.push_back(std::move(p));
+    return true;
 }
 
 // rows[a, b) at one indentation; owner = the choice whose body this is (nullptr at the top)
@@ -228,6 +278,10 @@ inline bool parse(Sources& sources, std::string_view text, const std::string& pa
     size_t i = 0;
     while (i < rows.size()) {
         if (rows[i].text.rfind("===", 0) != 0) {
+            if (detail::portrait(rows[i], sources, errors)) {
+                ++i;
+                continue;
+            }
             errors.push_back(rows[i].where + ": text before the first '=== name'");
             ++i;
             continue;

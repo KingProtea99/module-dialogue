@@ -47,6 +47,7 @@ struct Node {
     Choice choices[kMaxChoices];
     std::string speaker, text; // as written (string keys or the text itself; the view resolves them)
     std::string voice;         // sound event with the recording of the line, "" = none. The view plays it
+    std::string face, pose;    // how the speaker looks, "" = as usual. The view picks the portrait or poses the model
 };
 
 struct Script {
@@ -54,6 +55,7 @@ struct Script {
     std::vector<std::string> ids;     // "<conversation>", "<conversation>-2", ... per node
     std::vector<std::string> flags;   // sorted names, bit = index
     std::vector<std::string> events;  // sorted names, id = index + 1
+    std::vector<src::Portrait> portraits; // pictures of the speakers, in the order they were declared
     u32 numbering = 0;                // changes when lines or flags are numbered differently (set by the composed system)
 
     u32 line(std::string_view conversation) const { // first line of a conversation, or kEnd
@@ -65,6 +67,23 @@ struct Script {
         for (u32 i = 0; i < flags.size(); ++i)
             if (flags[i] == name) return static_cast<u8>(i + 1);
         return 0;
+    }
+    // The picture of a speaker (as written in the script) for a line's pose and face: the one declared for both, else for the pose,
+    // else for the face, else the plain one. nullptr: this speaker has no picture
+    const src::Portrait* portrait(std::string_view speaker, std::string_view pose, std::string_view face) const {
+        const std::string both = !pose.empty() && !face.empty() ? std::string(pose) + " " + std::string(face) : std::string();
+        const std::string_view looks[] = {both, pose, face, {}};
+        for (u32 i = 0; i < 4; ++i) {
+            if (i < 3 && looks[i].empty()) continue;
+            for (const src::Portrait& p : portraits)
+                if (p.speaker == speaker && p.look == looks[i]) return &p;
+        }
+        return nullptr;
+    }
+    bool onRight(std::string_view speaker) const { // any of the speaker's pictures says so
+        for (const src::Portrait& p : portraits)
+            if (p.speaker == speaker && p.right) return true;
+        return false;
     }
     u16 event(std::string_view name) const { // event id, 0 if unknown
         for (u32 i = 0; i < events.size(); ++i)
@@ -108,6 +127,18 @@ struct Emit {
     std::vector<std::string>& errors;
     u32 cursor = 0;
 
+    // A misspelled <<face>> would quietly show the plain picture. Speakers without pictures are the game's own business (3D faces)
+    void checkLook(const src::Line& l, const std::string& name, const char* kind) const {
+        if (name.empty()) return;
+        bool pictured = false;
+        for (const src::Portrait& p : s.portraits) {
+            if (p.speaker != l.speaker) continue;
+            pictured = true;
+            std::string_view other;
+            if (mealkit::text::firstWord(p.look, other) == name || other == name) return;
+        }
+        if (pictured) errors.push_back(l.where + ": no portrait of " + l.speaker + " shows the " + kind + " '" + name + "'");
+    }
     FlagRef flagRef(const std::string& text) const {
         FlagRef f;
         if (text.empty()) return f;
@@ -138,6 +169,10 @@ struct Emit {
             n.speaker = l.speaker;
             n.text = l.text;
             n.voice = l.voice;
+            n.face = l.face;
+            n.pose = l.pose;
+            checkLook(l, l.face, "face");
+            checkLook(l, l.pose, "pose");
             n.next = target(l.where, l.jump, after);
             n.event = s.event(l.event);
             n.set = flagRef(l.set);
@@ -187,6 +222,11 @@ inline bool build(Script& s, const Sources& sources, std::vector<std::string>* e
         detail::assignIds(c.lines, c.name, s.ids, count);
         detail::collectNames(c.lines, s.flags, s.events);
     }
+    for (const src::Portrait& p : sources.portraits) {
+        for (const src::Portrait& other : s.portraits)
+            if (other.speaker == p.speaker && other.look == p.look) errors.push_back(p.where + ": this portrait of " + p.speaker + " is declared twice");
+        s.portraits.push_back(p);
+    }
     std::sort(s.flags.begin(), s.flags.end());
     std::sort(s.events.begin(), s.events.end());
     if (s.flags.size() > kMaxFlags) {
@@ -214,6 +254,7 @@ MEALKIT_STRUCT(Dialogue) {
     MEALKIT_FIELD(u32, line, kEnd, "Current line (row index, kEnd = closed)");
     MEALKIT_FIELD(u32, shownAt, 0, "Tick the line was shown");
     MEALKIT_FIELD(u32, with, 0, "Who the conversation is with (game id, 0 = none)");
+    MEALKIT_FIELD(u32, picked, 0, "Choice that led here (its place among the line's choices + 1, 0 = none), for the log");
 };
 
 inline bool test(const Flags& f, u8 bit) { return bit && bit <= kMaxFlags && (f.bits[(bit - 1u) / 32u] >> ((bit - 1u) % 32u)) & 1u; }
@@ -250,7 +291,8 @@ inline bool waitingForChoice(const Dialogue& d, const Script& s, const Flags& f)
 }
 
 namespace detail {
-inline Step enter(Dialogue& d, const Script& s, Flags& f, u32 line, u32 tick) {
+inline Step enter(Dialogue& d, const Script& s, Flags& f, u32 line, u32 tick, u32 picked = 0) {
+    d.picked = picked; // kept when the conversation ends, so the log has the last answer too
     Step r;
     r.ok = true;
     if (line >= s.nodes.size()) {
@@ -288,12 +330,13 @@ inline Step choose(Dialogue& d, const Script& s, Flags& f, u32 index, u32 tick) 
     if (index >= count) return {};
     const Choice& c = s.nodes[d.line].choices[slots[index]];
     put(f, c.set.bit, c.set.on);
-    return detail::enter(d, s, f, c.next, tick);
+    return detail::enter(d, s, f, c.next, tick, slots[index] + 1u);
 }
 
 inline void close(Dialogue& d) {
     d.line = kEnd;
     d.with = 0;
+    d.picked = 0;
 }
 
 } // namespace dialogue

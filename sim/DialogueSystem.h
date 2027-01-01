@@ -14,6 +14,7 @@ MEALKIT_STRUCT(Tuning) {
     MEALKIT_FIELD(mealkit::Ticks, lineTime, {}, "A line goes on by itself after this long (s, 0: a player presses next)");
     MEALKIT_FIELD(mealkit::Ticks, choiceTime, {}, "The first choice is picked after this long (s, 0: wait for a player)");
     MEALKIT_FIELD(mealkit::f32, charsPerSecond, 40.0f, "Letters shown per second (0: the whole line at once)");
+    MEALKIT_FIELD(bool, skip, true, "Players can skip to the next choice or the end");
 };
 
 // What the composed system keeps

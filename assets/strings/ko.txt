@@ -1,3 +1,8 @@
 # Dialogue module text (Korean). Read under the project's assets/strings/ko.txt: a project line with the same key wins.
 @format strings 1
 dialogue.continue = 다음 ▼
+dialogue.skip = 건너뛰기 ▶▶
+dialogue.skipping = 건너뛰기 멈춤
+dialogue.log = 기록
+dialogue.close = 닫기
+dialogue.logTitle = 대화 기록

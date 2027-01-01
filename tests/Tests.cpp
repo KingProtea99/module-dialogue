@@ -219,6 +219,122 @@ A: dup
     CHECK(vm.revealed && vm.hasChoices && vm.choicesCount == 2 && vm.choices[0].text == "Just looking." && !vm.canContinue);
     CHECK(press(rv, dv, s, fv) == Press::None);
 
+    // ---- Portraits, <<face>> and <<pose>>
+    {
+        Script p;
+        std::vector<std::string> errors;
+        CHECK(make(p, R"(@format dialogue 1
+portrait Old Man = textures/man.png
+portrait Old Man [angry] = textures/man_angry.png
+portrait Old Man [wave] = textures/man_wave.png
+portrait Old Man [wave angry] = textures/man_wave_angry.png right
+portrait Hero = textures/hero.png
+=== a
+Old Man: One. <<face angry>>
+Old Man: Two. <<pose wave>> <<face angry>>
+Old Man: Three. <<pose wave>>
+Hero: Four.
+: Five.
+Ghost: Six. <<face pale>>
+)", errors));
+        CHECK(errors.empty() && p.portraits.size() == 5 && p.onRight("Old Man") && !p.onRight("Hero") && p.nodes[1].pose == "wave" && p.nodes[1].face == "angry");
+        const auto path = [&](u32 n) {
+            const src::Portrait* q = p.portrait(p.nodes[n].speaker, p.nodes[n].pose, p.nodes[n].face);
+            return q ? q->path : std::string();
+        };
+        CHECK(path(0) == "textures/man_angry.png" && path(1) == "textures/man_wave_angry.png" && path(2) == "textures/man_wave.png");
+        CHECK(path(3) == "textures/hero.png" && path(4).empty() && path(5).empty()); // Ghost has no pictures: its face is the game's
+
+        // The speakers take their sides, the one not talking is darker, a missing file is left out
+        Stage stage;
+        DialogueVm vm;
+        Dialogue d;
+        Flags f;
+        const auto all = [](const std::string&) { return true; };
+        start(d, p, f, 0, 1);
+        stage.update(vm, d, p, all);
+        CHECK(vm.rightPortrait == "textures/man_angry.png" && vm.leftPortrait.empty() && vm.rightShade == 0.0f);
+        for (int i = 0; i < 3; ++i) advance(d, p, f, 2);
+        stage.update(vm, d, p, all);
+        CHECK(vm.leftPortrait == "textures/hero.png" && vm.rightPortrait == "textures/man_angry.png" && vm.leftShade == 0.0f && vm.rightShade < 0.0f);
+        advance(d, p, f, 3); // narration
+        stage.update(vm, d, p, all);
+        CHECK(!vm.leftPortrait.empty() && vm.leftShade < 0.0f && vm.rightShade < 0.0f);
+        close(d);
+        stage.update(vm, d, p, all);
+        CHECK(vm.leftPortrait.empty() && vm.rightPortrait.empty());
+        start(d, p, f, 0, 4);
+        stage.update(vm, d, p, [](const std::string&) { return false; });
+        CHECK(vm.rightPortrait.empty());
+
+        CHECK(!make(p, "@format dialogue 1\nportrait A = a.png\nportrait A [sad] = b.png\n=== a\nA: x <<face sda>>\n", errors) && joined(errors).find("shows the face 'sda'") != std::string::npos);
+        errors.clear();
+        CHECK(!make(p, "@format dialogue 1\nportrait A = a.png\nportrait A = b.png\nportrait B b.png\nportrait C = c.png up\n=== a\nA: x <<face>>\n", errors));
+        CHECK(joined(errors).find("declared twice") != std::string::npos && joined(errors).find("t.dialogue(4): write 'portrait") != std::string::npos &&
+              joined(errors).find("t.dialogue(5): write 'portrait") != std::string::npos && joined(errors).find("bad face name") != std::string::npos);
+    }
+
+    // ---- Log and skip
+    {
+        Flags f;
+        Dialogue d;
+        Log log;
+        Reveal r;
+        start(d, s, f, s.line("guard.hello"), 10);
+        log.update(d, s);
+        log.update(d, s);
+        CHECK(log.entries().size() == 1 && log.entries()[0].speaker == "Guard" && log.entries()[0].text == "Halt.");
+
+        // Skip presses once per line, stops at a choice
+        Skip skip;
+        skip.start();
+        CHECK(skip.update(d, s, f, r, 0.0f));
+        CHECK(!skip.update(d, s, f, r, 0.1f)); // waiting for the answer
+        CHECK(skip.update(d, s, f, r, 1.0f));  // lost: again
+        advance(d, s, f, 11);
+        log.update(d, s);
+        CHECK(!skip.update(d, s, f, r, 0.1f) && !skip.on);
+
+        choose(d, s, f, 1, 20); // "(Bribe)"
+        CHECK(d.picked == 3);
+        log.update(d, s);
+        CHECK(log.entries().size() == 4 && log.entries()[2].choice && log.entries()[2].text == "(Bribe)" && log.entries()[3].text == "Put that away.");
+
+        // A replay that went back drops what came after
+        d.shownAt = 11;
+        d.line = s.line("guard.ask");
+        d.picked = 0;
+        log.update(d, s);
+        CHECK(log.entries().size() == 2 && log.entries()[1].text == "What business?");
+
+        // An answer that closes the conversation is kept
+        Script one;
+        std::vector<std::string> errors;
+        CHECK(make(one, "@format dialogue 1\n=== a\nA: Bye?\n-> Bye <<end>>\n", errors));
+        log.clear();
+        Dialogue e;
+        start(e, one, f, 0, 30);
+        log.update(e, one);
+        CHECK(choose(e, one, f, 0, 31).ended && e.picked == 1);
+        log.update(e, one);
+        log.update(e, one);
+        CHECK(log.entries().size() == 2 && log.entries()[1].choice && log.entries()[1].text == "Bye");
+        start(e, one, f, 0, 40);
+        log.update(e, one);
+        CHECK(e.picked == 0 && log.entries().size() == 3);
+
+        FakeStrings strings;
+        strings.lines["A"] = "에이";
+        DialogueVm vm;
+        log.fill(vm, strings);
+        CHECK(vm.logCount == 3 && vm.log[0].speaker == "에이" && vm.log[1].isChoice && !vm.log[1].hasSpeaker);
+        for (u32 i = 0; i < 2 * kLogLines; ++i) {
+            start(e, one, f, 0, 100 + i);
+            log.update(e, one);
+        }
+        CHECK(log.entries().size() == kLogLines);
+    }
+
     // ---- Composed (game.compose `kind Match`, `use dialogue`): what a flow row and a player's press do
     {
         using namespace mealkit::systems;

@@ -22,6 +22,8 @@ public:
             if (test(old, static_cast<u8>(i + 1))) put(m_flags, m_script.flag(before[i]), true);
         close(m_talk);
         m_reveal = {};
+        m_log.clear();
+        m_skip = {};
     }
     void start(u32 node) {
         ++m_tick;
@@ -38,6 +40,8 @@ public:
             std::string_view get(const std::string&) const { return {}; }
         };
         fill(m_vm, m_reveal, m_talk, m_script, m_flags, NoStrings{}, static_cast<float>(dt), m_speed);
+        m_log.update(m_talk, m_script);
+        if (m_skip.update(m_talk, m_script, m_flags, m_reveal, static_cast<float>(dt))) take(advance(m_talk, m_script, m_flags, ++m_tick));
         if (m_event) onEvent(m_script.events[m_event - 1u].c_str()), m_event = 0;
 
         if (ImGui::BeginChild("##box", ImVec2(0.0f, ImGui::GetTextLineHeightWithSpacing() * 9.0f), ImGuiChildFlags_Borders)) {
@@ -50,6 +54,7 @@ public:
                     ImGui::SameLine();
                     ImGui::TextColored(mkkit::accentHover(), "%s", m_vm.speaker.c_str());
                 }
+                drawLook();
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextUnformatted(m_vm.text.c_str());
                 ImGui::PopTextWrapPos();
@@ -61,6 +66,13 @@ public:
                 }
                 if (!m_vm.hasChoices && mealkit::editor::ModuleDemo::button(m_vm.canContinue ? "Next" : "Show it all"))
                     if (press(m_reveal, m_talk, m_script, m_flags) == Press::Advance) take(advance(m_talk, m_script, m_flags, ++m_tick));
+                if (!m_vm.hasChoices) {
+                    ImGui::SameLine();
+                    if (mealkit::editor::ModuleDemo::button(m_skip.on ? "Stop skipping" : "Skip")) {
+                        if (m_skip.on) m_skip.on = false;
+                        else m_skip.start();
+                    }
+                }
             }
         }
         ImGui::EndChild();
@@ -74,6 +86,14 @@ public:
         ImGui::SeparatorText("What the game keeps");
         if (isOpen(m_talk)) ImGui::Text("line %u (%s)", m_talk.line, m_script.ids[m_talk.line].c_str());
         else ImGui::TextDisabled("closed");
+        if (ImGui::CollapsingHeader("Log")) {
+            if (m_log.entries().empty()) ImGui::TextDisabled("Nothing said yet");
+            ImGui::PushTextWrapPos(0.0f);
+            for (const Log::Entry& e : m_log.entries())
+                if (e.choice) ImGui::TextDisabled("> %s", e.text.c_str());
+                else ImGui::Text("%s%s%s", e.speaker.c_str(), e.speaker.empty() ? "" : ": ", e.text.c_str());
+            ImGui::PopTextWrapPos();
+        }
         ImGui::SeparatorText("Flags");
         if (m_script.flags.empty()) ImGui::TextDisabled("The script uses none");
         for (size_t i = 0; i < m_script.flags.size(); ++i) {
@@ -93,6 +113,16 @@ public:
     }
 
 private:
+    // What the game would show of the speaker: the <<face>> and <<pose>> of the line and the picture they pick
+    void drawLook() const {
+        if (m_talk.line >= m_script.nodes.size()) return;
+        const Node& node = m_script.nodes[m_talk.line];
+        if (!node.face.empty() || !node.pose.empty())
+            ImGui::TextDisabled("%s%s%s%s%s", node.face.empty() ? "" : "face ", node.face.c_str(), node.face.empty() || node.pose.empty() ? "" : ", ",
+                                node.pose.empty() ? "" : "pose ", node.pose.c_str());
+        if (const src::Portrait* p = m_script.portrait(node.speaker, node.pose, node.face))
+            ImGui::TextDisabled("picture %s (%s)", p->path.c_str(), m_script.onRight(node.speaker) ? "right" : "left");
+    }
     // The speaker's mouth, as dialogue::Speech gives it to a model's shape keys
     static void drawFace(const mealkit::asset::MouthShape& m) {
         const float size = ImGui::GetTextLineHeight() * 2.5f;
@@ -119,6 +149,8 @@ private:
     Dialogue m_talk;
     Reveal m_reveal;
     DialogueVm m_vm;
+    Log m_log;
+    Skip m_skip;
     float m_speed = 40.0f;
     u32 m_tick = 0, m_first = 0;
     u16 m_event = 0;

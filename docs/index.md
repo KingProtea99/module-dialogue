@@ -1,8 +1,8 @@
 # Dialogue
 
-Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, a typewriter reveal and a dialogue box `.ui`.
+Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, portraits with faces and poses, a typewriter reveal, and a dialogue box `.ui` with a log and skip.
 
-- Version 0.6.2, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
+- Version 0.7.0, engine 0.9.74 or later (named events and files of a system), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
@@ -34,11 +34,37 @@ Guard: What business do you have here?          "Speaker: text"; ": text" (or te
 Guard: Then move along.                         where every choice without a jump or end goes on
 ```
 
-- On a line: `<<event name>>`, `<<set flag>>` / `<<set !flag>>`, `<<jump conversation>>`, `<<end>>`, `<<voice sound>>` ("Voices and faces"). On a choice: `<<if flag>>` / `<<if !flag>>`, `<<set flag>>`, `<<jump>>`, `<<end>>` (also as the first line of its body).
+- On a line: `<<event name>>`, `<<set flag>>` / `<<set !flag>>`, `<<jump conversation>>`, `<<end>>`, `<<voice sound>>` ("Voices and faces"), `<<face name>>`, `<<pose name>>` ("Portraits"). On a choice: `<<if flag>>` / `<<if !flag>>`, `<<set flag>>`, `<<jump>>`, `<<end>>` (also as the first line of its body).
 - A choice's lines are indented under it (tabs count as 4 spaces) and may have choices of their own. A conversation ends at its last line; it never runs into the next `===`.
 - Speakers and texts are looked up in `assets/strings/<lang>.txt`; one that isn't there is shown as written. Text may use the UI's style tags (`<1>red</1>`); the reveal never cuts a tag in half.
 - Double-click a script in the editor's asset browser to edit it; saving checks it and lists problems as `file(line): message`.
 - The files are in the content hash (`game::hashSimFiles`): players whose scripts differ are refused when they join.
+
+## Portraits
+
+Declare the pictures of a speaker before the first `===` of any dialogue file; they count for every file:
+
+```
+@format dialogue 1
+portrait Guard = textures/portraits/guard.png
+portrait Guard [angry] = textures/portraits/guard_angry.png
+portrait Guard [salute angry] = textures/portraits/guard_salute_angry.png
+portrait Hero = textures/portraits/hero.png right
+
+=== guard.hello
+Guard: Halt. <<pose salute>> <<face angry>>
+Hero: Easy. <<face smile>>
+```
+
+- The speaker is written as in the lines. The path is under `assets/`, without spaces. `right` puts that speaker on the right side, otherwise left.
+- `[look]` is a face, a pose, or `pose face`. A line shows the picture for its pose and face, else for the pose, else for the face, else the plain one. A line without `<<face>>` and `<<pose>>` shows the plain picture: nothing carries over from the line before.
+- A `<<face>>` or `<<pose>>` that none of the speaker's pictures shows is a mistake (`Hero` above would need a `[smile]`). A speaker without any picture may use both freely: `Speech::face()` and `Speech::pose()` give them to the game, for a 3D character's shape keys and animation.
+- The pictures stand above the box, drawn whole in 520 units of width; the one not speaking is darker. Transparent PNGs, taller than wide, work best. The Scripts window names files that are missing; the game leaves such a picture out.
+- A shipped build packs the pictures because the script names them.
+
+## Log and skip
+
+The box has two buttons. **Log** shows the lines and picked answers so far in the match (up to 100), on this screen only: what was said before a player joined is not in it. **Skip** goes on line by line until a choice or the end; a press on the box stops it. The conversation is shared, so skipping skips for everyone; set `skip false` in the system's numbers to leave the button out. Events of skipped lines happen as usual. For keys of your own: `m_dialogue.toggleLog()`, `m_dialogue.toggleSkip()`.
 
 ## Designer surface
 
@@ -47,12 +73,12 @@ System `dialogue`, a match system: one conversation for the whole match, the sam
 | | |
 |---|---|
 | Attaches to | `kind Match` |
-| Numbers | `lineTime`: a line goes on by itself after this many seconds (0: a player presses). `choiceTime`: the first choice is taken after this many (0: wait). `charsPerSecond`: letters shown per second (0: the whole line at once) |
+| Numbers | `lineTime`: a line goes on by itself after this many seconds (0: a player presses). `choiceTime`: the first choice is taken after this many (0: wait). `charsPerSecond`: letters shown per second (0: the whole line at once). `skip`: players can skip (on) |
 | Rows | `assets/dialogue/*.dialogue` ("Writing scripts" below) |
 | Scene objects | none |
 | Events | `dialogue.start`, `dialogue.event` (an `<<event name>>` of a script; `from` names which one), `dialogue.end` |
 | Actions | `dialogue.start` (`with` names the conversation), `dialogue.next`, `dialogue.choose` (`amount`: 0 is the first choice), `dialogue.close`, `dialogue.set` and `dialogue.clear` (`with` names a story flag of the scripts) |
-| UI bindings | `dialogue::DialogueVm`, actions `dialogue.next` and `dialogue.choose`, in `modules/dialogue/ui/dialogue_box.ui` |
+| UI bindings | `dialogue::DialogueVm`, actions `dialogue.next`, `dialogue.choose`, `dialogue.skip` and `dialogue.log`, in `modules/dialogue/ui/dialogue_box.ui` |
 | Rule conditions and effects | none |
 
 ```
@@ -167,11 +193,13 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 | `isOpen`, `waitingForChoice`, `visibleChoices` | Queries |
 | `test`, `put` (`Flags`) | The game's own flag checks and changes |
 | `fill`, `press` (`DialogueView.h`) | View model and the "next" press |
-| `Box::speak`, `Speech` (`DialogueSpeech.h`) | A line's voice, who speaks and how the mouth moves |
+| `Box::speak`, `Speech` (`DialogueSpeech.h`) | A line's voice, who speaks, their face and pose, and how the mouth moves |
+| `Script::portrait`, `Stage`, `Log`, `Skip` (`DialogueView.h`) | Portraits, the log and skipping, for a box of your own |
 | `countChars`, `prefix`, `textOf` | Reveal helpers |
 
 ## Version history
 
+- 0.7.0: portraits (`portrait` lines, `<<face>>`, `<<pose>>`), a log and skip in the box. `Dialogue` has a new field (`picked`), so recordings of games with dialogue have to be made again
 - 0.6.2: a game without the `audio` module can use dialogue again (0.6.0 and 0.6.1 needed it)
 - 0.6.1: the dialogue box grows with a long line and its choices; before, three choices covered the line
 - 0.6.0: `<<voice sound>>` plays a recording with a line, and the speaker's mouth moves (`view/DialogueSpeech.h`)

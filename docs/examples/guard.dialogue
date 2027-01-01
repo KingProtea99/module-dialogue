@@ -1,8 +1,12 @@
 @format dialogue 1
 # Example conversation (dialogue module docs). Copy it to your project's assets/dialogue/ to try it.
 
+# Pictures of the speakers (docs/index.md "Portraits"); remove the # once the files are in assets/textures/portraits/
+# portrait Guard = textures/portraits/guard.png
+# portrait Guard [stern] = textures/portraits/guard_stern.png
+
 === guard.hello
-Guard: Halt. Nobody passes the gate after dark.
+Guard: Halt. Nobody passes the gate after dark. <<face stern>>
 <<jump guard.ask>>
 
 === guard.ask

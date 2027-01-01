@@ -31,6 +31,12 @@ MEALKIT_STRUCT(DialogueInput) {
     MEALKIT_FIELD(u32, choice, kMaxChoices, "Choice picked (kMaxChoices: next)");
 };
 
+// Someone who wants to know that a conversation is open (mealkit::services, view/DialogueShown.cpp: warns when the game draws none). Called every
+// tick while one is. Nothing comes back from it, so the simulation is the same with and without it
+struct Watcher {
+    void (*open)() = nullptr;
+};
+
 inline const Talk* talkOf(const mealkit::systems::ComponentStore& parts) { return parts.find<Talk>(mealkit::systems::kMatchKind, 0, "dialogue"); }
 
 // The game's command handler calls this (World::step, before the systems step). false: nothing to do for this press

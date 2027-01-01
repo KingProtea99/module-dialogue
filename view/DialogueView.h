@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dialogue/sim/Dialogue.h"
+#include "dialogue/view/DialogueShown.h"
 
 #include <string>
 #include <string_view>
@@ -134,6 +135,7 @@ inline Press press(Reveal& r, const Dialogue& d, const Script& s, const Flags& f
 template <class Strings>
 inline void fill(DialogueVm& vm, Reveal& r, const Dialogue& d, const Script& s, const Flags& f,
                  const Strings& strings, float dt, float charsPerSecond = 40.0f) {
+    gFills.fetch_add(1, std::memory_order_relaxed);
     vm.open = isOpen(d) && d.line < s.nodes.size();
     if (!vm.open) {
         r = {};

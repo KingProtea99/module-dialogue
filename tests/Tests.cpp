@@ -3,6 +3,7 @@
 #include "dialogue/sim/DialogueSystem.h"
 #include "dialogue/view/DialogueView.h"
 
+#include "mealkit/core/Services.h"
 #include "mealkit/core/Hash.h"
 
 #include <cstdio>
@@ -413,7 +414,14 @@ Ghost: Six. <<face pale>>
         events.clear();
         const std::shared_ptr<const Script> reworded = loadText("@format dialogue 1\n=== hello\nGuard: 1. <<event wave>>\nGuard: 2?\n-> Yes <<set yes>>\n-> No\nGuard: Bye.\n");
         c.data = reworded.get();
-        info->step(c, &t, &live, 1);
+        static int opens = 0; // the view's watcher hears of every tick with an open conversation, and of no other
+        Watcher watcher;
+        watcher.open = [] { ++opens; };
+        {
+            const mealkit::ServiceScope<Watcher> scope{watcher};
+            info->step(c, &t, &live, 1);
+            CHECK(opens == 1);
+        }
         CHECK(isOpen(t.talk) && happened({}));
         const std::shared_ptr<const Script> longer = loadText("@format dialogue 1\n=== before\nA: New.\n=== hello\nGuard: One.\n");
         c.data = longer.get();

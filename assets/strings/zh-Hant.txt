@@ -1,0 +1,7 @@
+@format strings 1
+dialogue.continue = 下一句 ▼
+dialogue.skip = 略過 ▶▶
+dialogue.skipping = 停止略過
+dialogue.log = 紀錄
+dialogue.close = 關閉
+dialogue.logTitle = 對話紀錄

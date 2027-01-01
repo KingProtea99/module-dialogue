@@ -1,0 +1,7 @@
+@format strings 1
+dialogue.continue = Suivant ▼
+dialogue.skip = Passer ▶▶
+dialogue.skipping = Ne plus passer
+dialogue.log = Journal
+dialogue.close = Fermer
+dialogue.logTitle = Journal des dialogues

@@ -59,7 +59,7 @@ Hero: Easy. <<face smile>>
 - The speaker is written as in the lines. The path is under `assets/`, without spaces. `right` puts that speaker on the right side, otherwise left.
 - `[look]` is a face, a pose, or `pose face`. A line shows the picture for its pose and face, else for the pose, else for the face, else the plain one. A line without `<<face>>` and `<<pose>>` shows the plain picture: nothing carries over from the line before.
 - A `<<face>>` or `<<pose>>` that none of the speaker's pictures shows is a mistake (`Hero` above would need a `[smile]`). A speaker without any picture may use both freely: `Speech::face()` and `Speech::pose()` give them to the game, for a 3D character's shape keys and animation.
-- The pictures stand above the box, drawn whole in 520 units of width; the one not speaking is darker. Transparent PNGs, taller than wide, work best. The Scripts window names files that are missing; the game leaves such a picture out.
+- The pictures stand above the box, drawn whole in up to 520 units of width; the one not speaking is darker. Their space starts below the top corners of the screen (and 340 units in from the left), so a player list or buttons there stay readable. Transparent PNGs, taller than wide, work best; `MkEditor --project <folder> --portrait <model> <png>` makes one from a 3D model. The Scripts window names files that are missing; the game leaves such a picture out.
 - A shipped build packs the pictures because the script names them.
 
 ## Log and skip
@@ -201,6 +201,7 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
+- 0.7.4: portraits keep clear of the top corners of the screen, where games have a player list and buttons
 - 0.7.3: the log says so when a conversation is open and the game draws no dialogue box (`view/DialogueShown.cpp`)
 - 0.7.2: the game text in Japanese, Chinese (Simplified and Traditional), Spanish, French, German and Brazilian Portuguese (machine translated)
 - 0.7.1: a game with the box links again in the Windows editor. Needs engine 0.9.104 (module `ui` 0.10.2)

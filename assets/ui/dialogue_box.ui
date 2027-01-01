@@ -18,6 +18,8 @@ board dialogue_box 1920 1080
       size fill fill
       layout row
       justify space-between
+      # Clear of what games keep in the top corners (a player list, buttons): below the buttons, and right of a list 440 wide
+      padding 140 0 0 340
       visible open
       image leftPortrait
         size 520 fill

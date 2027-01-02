@@ -29,6 +29,9 @@ public:
         ++m_tick;
         m_event = dialogue::start(m_talk, m_script, m_flags, node, m_tick).event;
     }
+    void startAt(u32 node) { m_first = node, start(node); } // and [Talk again] starts there too
+    void stop() { close(m_talk); }
+    u32 line() const { return m_talk.line; } // kEnd: nothing is being said
     void clearFlags() { m_flags = {}; }
     const Script& script() const { return m_script; }
     const std::vector<std::string>& errors() const { return m_errors; }
@@ -81,6 +84,16 @@ public:
         ImGui::PopTextWrapPos();
     }
 
+    void drawFlags() {
+        ImGui::SeparatorText("Flags");
+        if (m_script.flags.empty()) ImGui::TextDisabled("The script uses none");
+        for (size_t i = 0; i < m_script.flags.size(); ++i) {
+            const u8 bit = static_cast<u8>(i + 1);
+            bool on = test(m_flags, bit);
+            if (mkkit::checkbox(m_script.flags[i].c_str(), &on)) put(m_flags, bit, on);
+        }
+    }
+
     void drawState() {
         using Demo = mealkit::editor::ModuleDemo;
         ImGui::SeparatorText("What the game keeps");
@@ -94,13 +107,7 @@ public:
                 else ImGui::Text("%s%s%s", e.speaker.c_str(), e.speaker.empty() ? "" : ": ", e.text.c_str());
             ImGui::PopTextWrapPos();
         }
-        ImGui::SeparatorText("Flags");
-        if (m_script.flags.empty()) ImGui::TextDisabled("The script uses none");
-        for (size_t i = 0; i < m_script.flags.size(); ++i) {
-            const u8 bit = static_cast<u8>(i + 1);
-            bool on = test(m_flags, bit);
-            if (mkkit::checkbox(m_script.flags[i].c_str(), &on)) put(m_flags, bit, on);
-        }
+        drawFlags();
         ImGui::SeparatorText("Conversations");
         for (u32 i = 0; i < m_script.ids.size(); ++i) {
             if (i && m_script.ids[i].rfind(conversationOf(i - 1) + "-", 0) == 0) continue; // a later line of the same one

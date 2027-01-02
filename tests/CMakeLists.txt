@@ -8,13 +8,13 @@ file(TO_CMAKE_PATH "${MEALKIT_ROOT}" MEALKIT_ROOT)
 include(${MEALKIT_ROOT}/cmake/MealKit.cmake)
 
 get_filename_component(module_dir "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-file(GLOB_RECURSE module_headers CONFIGURE_DEPENDS "${module_dir}/sim/*.h" "${module_dir}/view/*.h")
+file(GLOB_RECURSE module_headers CONFIGURE_DEPENDS "${module_dir}/sim/*.h" "${module_dir}/view/*.h" "${module_dir}/editor/Story*.h")
 foreach(h IN LISTS module_headers)
     file(RELATIVE_PATH rel "${module_dir}" "${h}")
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/inc/dialogue/${rel}" CONTENT "#include \"${h}\"\n" @ONLY)
 endforeach()
 
-add_executable(dialogue_tests Tests.cpp "${module_dir}/sim/DialogueSystem.cpp")
+add_executable(dialogue_tests Tests.cpp StoryTests.cpp "${module_dir}/sim/DialogueSystem.cpp")
 target_link_libraries(dialogue_tests PRIVATE mealkit_core)
 target_include_directories(dialogue_tests PRIVATE "${CMAKE_BINARY_DIR}/inc")
 

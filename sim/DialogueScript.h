@@ -33,6 +33,8 @@ struct Choice;
 
 struct Line {
     std::string where; // "path(line)" for problems
+    u32 row = 0;              // where the line is in its file, 1-based, for the editor
+    std::vector<u32> commands; // the command lines under it that apply to it
     std::string speaker, text, event, set, voice, face, pose;
     std::string jump; // conversation name, "end", or "" (go on)
     std::vector<Choice> choices;
@@ -40,12 +42,15 @@ struct Line {
 
 struct Choice {
     std::string where;
+    u32 row = 0;
+    std::vector<u32> commands;
     std::string text, need, set, jump;
     std::vector<Line> body;
 };
 
 struct Conversation {
     std::string name, where;
+    u32 row = 0;
     std::vector<Line> lines;
 };
 
@@ -70,6 +75,7 @@ namespace detail {
 
 struct Row {
     std::string where;
+    u32 number = 0;
     u32 indent = 0;
     std::string_view text;
 };
@@ -219,6 +225,7 @@ inline std::vector<src::Line> parseBlock(const std::vector<Row>& rows, size_t a,
             }
             src::Choice choice;
             choice.where = r.where;
+            choice.row = r.number;
             choice.text = splitCommands(r.text.substr(2), r.where, cmds, errors);
             if (choice.text.empty()) errors.push_back(r.where + ": a choice needs text");
             applyChoice(r.where, choice, cmds, errors);
@@ -235,8 +242,9 @@ inline std::vector<src::Line> parseBlock(const std::vector<Row>& rows, size_t a,
         if (text.empty()) { // a command line
             if (!block.empty()) {
                 if (!block.back().choices.empty()) errors.push_back(r.where + ": a command after choices belongs on a line or inside a choice");
-                else applyLine(r.where, block.back(), cmds, errors);
+                else applyLine(r.where, block.back(), cmds, errors), block.back().commands.push_back(r.number);
             } else if (owner) {
+                owner->commands.push_back(r.number);
                 applyChoice(r.where, *owner, cmds, errors);
             } else {
                 errors.push_back(r.where + ": a command needs a line above it");
@@ -246,6 +254,7 @@ inline std::vector<src::Line> parseBlock(const std::vector<Row>& rows, size_t a,
         }
         src::Line line;
         line.where = r.where;
+        line.row = r.number;
         if (text[0] == ':') {
             line.text = std::string(mealkit::text::trim(std::string_view(text).substr(1)));
         } else {
@@ -273,7 +282,7 @@ inline bool parse(Sources& sources, std::string_view text, const std::string& pa
     mealkit::text::LineReader reader(text, mealkit::text::kDialogue, path);
     std::vector<detail::Row> rows;
     mealkit::text::Line line;
-    while (reader.next(line)) rows.push_back({path + "(" + std::to_string(line.number) + ")", line.indent, line.text});
+    while (reader.next(line)) rows.push_back({path + "(" + std::to_string(line.number) + ")", line.number, line.indent, line.text});
     errors.insert(errors.end(), reader.errors().begin(), reader.errors().end());
     size_t i = 0;
     while (i < rows.size()) {
@@ -288,6 +297,7 @@ inline bool parse(Sources& sources, std::string_view text, const std::string& pa
         }
         src::Conversation c;
         c.where = rows[i].where;
+        c.row = rows[i].number;
         c.name = std::string(mealkit::text::trim(rows[i].text.substr(3)));
         if (!detail::validName(c.name)) errors.push_back(c.where + ": bad conversation name '" + c.name + "' (letters, digits, _ - .)");
         size_t j = i + 1;

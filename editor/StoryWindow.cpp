@@ -10,7 +10,7 @@
 #define STORY_HAS_QUEST 1
 #endif
 
-#include "mealkit/editor/ImGuiLayer.h"
+#include "mealkit/editor/Icons.h"
 #include "mealkit/game/GameInstance.h"
 #include "mealkit/platform/Paths.h"
 

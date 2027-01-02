@@ -1,7 +1,7 @@
 # MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
 @format module 1
 name dialogue
-version 0.8.2
+version 0.8.3
 engine 0.9.122
 title Dialogue
 summary Branching conversations written as text scripts, with a dialogue box

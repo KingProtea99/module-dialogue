@@ -297,7 +297,10 @@ private:
         m_files = std::move(now.files);
         m_files.lastId = std::max(m_files.lastId, lastId);
         write(was);
-        for (const auto& [id, row] : now.rows) putRow(id, row);
+        for (const auto& [id, row] : now.rows) { // the table's own undo may have done it already
+            const std::optional<FlowRow> is = rowNow(id);
+            if (is.has_value() != row.has_value() || (row && !sameRow(*is, *row))) putRow(id, row);
+        }
         for (const auto& [key, value] : now.words) putWord(key.first, key.second, value);
         readFlowsAgain();
     }
@@ -314,6 +317,7 @@ private:
         const Graph old = std::move(m_graph);
         if (std::none_of(m_files.files.begin(), m_files.files.end(), [&](const File& f) { return f.asset == m_shown.file; })) m_shown.file.clear();
         m_parsed = parseAll(m_files);
+        if (!m_flagsPicked) m_shown.flags = flagNames(m_parsed, m_flows).size() <= 12; // the lines of many would hide the story
         m_graph = buildGraph(m_files, m_parsed, m_flows, m_shown);
         keepPlaces(old);
         const u32 saying = m_player.line() < old.reading.size() ? old.reading[m_player.line()] : 0;
@@ -528,6 +532,7 @@ private:
             size_t from = trace.size();
             while (from > 0 && !(trace[from - 1].tick == m_traceTick && trace[from - 1].text == m_traceText)) --from;
             for (size_t i = from; i < trace.size(); ++i) {
+                if (trace[i].tick + 60 < trace.back().tick) continue; // long before the window was looked at
                 const std::string id = trace[i].text.substr(0, trace[i].text.find(": "));
                 m_flowAt[id] = m_time;
                 for (const Edge& e : m_graph.edges)
@@ -585,7 +590,7 @@ private:
         if (mkkit::iconButton(icon::kGrid, "Arrange", {.detail = "Puts every box back where the window places it"})) m_view.arrange(), m_savePlaces = true;
         ImGui::SameLine();
         if (mkkit::iconButton(icon::kFlag, "Story flags", {.detail = "Shows the flags that answers wait for as boxes", .active = m_shown.flags})) {
-            m_shown.flags = !m_shown.flags;
+            m_shown.flags = !m_shown.flags, m_flagsPicked = true;
             rebuild();
         }
         if (!m_words.empty()) {
@@ -1247,7 +1252,7 @@ private:
             any = true;
             const Node* from = m_graph.find(e.from.node);
             ImGui::PushID(&e);
-            const bool go = ImGui::Selectable(!from ? "?" : from->kind == NodeKind::Event ? (from->title + (from->badge.empty() ? "" : " (" + from->badge + ")")).c_str() : from->kind == NodeKind::Passage ? from->name.c_str() : from->title.c_str());
+            const bool go = ImGui::Selectable(!from ? "?" : from->kind == NodeKind::Event ? (from->title + (from->badge.empty() ? "" : " (" + from->badge + ")")).c_str() : from->kind == NodeKind::Passage ? from->name.c_str() : shown(from->title).c_str());
             ImGui::PopID();
             if (go) m_view.select(e.from.node, e.from.row), m_view.show(e.from.node);
         }
@@ -1425,6 +1430,7 @@ private:
     Parsed m_parsed;
     Graph m_graph;
     Shown m_shown;
+    bool m_flagsPicked = false; // by hand
     mkkit::History<State> m_history;
     std::vector<std::pair<std::string, std::optional<FlowRow>>> m_rows; // what the edit going on wants done to flow rows
     std::string m_note; // for the status bar

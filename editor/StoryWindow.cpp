@@ -1256,7 +1256,7 @@ private:
             ImGui::PopID();
             if (go) m_view.select(e.from.node, e.from.row), m_view.show(e.from.node);
         }
-        if (!any) ImGui::TextDisabled("  nothing here. The game's code may start it");
+        if (!any) ImGui::TextDisabled("  nothing here. Perhaps the game's code");
         ImGui::Spacing();
         if (first && mkkit::actionButton(icon::kPlay, "Play")) play(first);
     }

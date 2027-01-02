@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, portraits with faces and poses, a typewriter reveal, and a dialogue box `.ui` with a log and skip.
 
-- Version 0.8.2, engine 0.9.122 or later (the Story window), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
+- Version 0.8.3, engine 0.9.122 or later (the Story window), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
@@ -214,8 +214,9 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
-- 0.8.1: a shorter feature text, which the registry's check asks for
+- 0.8.3: clearer tooltips in the Story window
 - 0.8.2: includes only headers that are open to games (`editor/Icons.h`)
+- 0.8.1: a shorter feature text, which the registry's check asks for
 - 0.8.0: the **Story** window: conversations, quests and the flow rows between them as one graph. Needs engine 0.9.122
 - 0.7.4: portraits keep clear of the top corners of the screen, where games have a player list and buttons
 - 0.7.3: the log says so when a conversation is open and the game draws no dialogue box (`view/DialogueShown.cpp`)

@@ -7,6 +7,9 @@
 #include "mealkit/asset/Deform.h"
 #include "mealkit/editor/ModuleDemo.h"
 
+#include <map>
+#include <string>
+
 namespace dialogue::editor {
 
 class Player {
@@ -32,17 +35,19 @@ public:
     void startAt(u32 node) { m_first = node, start(node); } // and [Talk again] starts there too
     void stop() { close(m_talk); }
     u32 line() const { return m_talk.line; } // kEnd: nothing is being said
+    void setWords(std::map<std::string, std::string> words) { m_words = std::move(words); } // key -> text
     void clearFlags() { m_flags = {}; }
     const Script& script() const { return m_script; }
     const std::vector<std::string>& errors() const { return m_errors; }
 
     template <class OnEvent>
     void drawBox(mealkit::f64 dt, OnEvent&& onEvent) {
-        struct NoStrings { // text as written: the project's strings are the game's to load
-            bool has(const std::string&) const { return false; }
-            std::string_view get(const std::string&) const { return {}; }
+        struct Strings { // text as written where nobody gave the words of a key: the project's strings are the game's to load
+            const std::map<std::string, std::string>& words;
+            bool has(const std::string& key) const { return words.count(key) != 0; }
+            std::string_view get(const std::string& key) const { return words.at(key); }
         };
-        fill(m_vm, m_reveal, m_talk, m_script, m_flags, NoStrings{}, static_cast<float>(dt), m_speed);
+        fill(m_vm, m_reveal, m_talk, m_script, m_flags, Strings{m_words}, static_cast<float>(dt), m_speed);
         m_log.update(m_talk, m_script);
         if (m_skip.update(m_talk, m_script, m_flags, m_reveal, static_cast<float>(dt))) take(advance(m_talk, m_script, m_flags, ++m_tick));
         if (m_event) onEvent(m_script.events[m_event - 1u].c_str()), m_event = 0;
@@ -150,6 +155,7 @@ private:
     }
     std::string base(u32 node) const { return m_script.ids[node].substr(0, m_script.ids[node].find_last_of('-')); }
 
+    std::map<std::string, std::string> m_words;
     Script m_script;
     std::vector<std::string> m_errors;
     Flags m_flags;

@@ -1,5 +1,6 @@
 // The Story window without its window: editing scripts and quests as text, and the graph made of them
 #include "dialogue/editor/StoryGraph.h"
+#include "dialogue/editor/StoryWords.h"
 
 #include <cstdio>
 #include <random>
@@ -371,9 +372,20 @@ void anyOrder() {
     }
 }
 
+void words() {
+    Words w;
+    w.read("# texts\r\n@format strings 1\r\na.b = One = 1\r\n  c=Two \r\n");
+    CHECK(w.get("a.b") == "One = 1" && w.get("c") == "Two" && !w.get("texts") && !w.get("@format strings 1"));
+    w.set("c", "Three\nlines"), w.set("d", "New");
+    CHECK(w.write() == "# texts\r\n@format strings 1\r\na.b = One = 1\r\nc = Three\\nlines\r\nd = New\r\n");
+    w.set("a.b", std::nullopt);
+    CHECK(!w.get("a.b") && w.get("d") == "New" && w.lines.size() == 4);
+}
+
 } // namespace
 
 int storyTests() {
+    words();
     text();
     lines();
     quests();

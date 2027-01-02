@@ -3,6 +3,7 @@
 // own table, so they wait there to be saved like any other edit of it.
 #include "dialogue/editor/Player.h"
 #include "dialogue/editor/StoryGraph.h"
+#include "dialogue/editor/StoryWords.h"
 #include "dialogue/sim/DialogueSystem.h"
 #if __has_include("quest/sim/QuestSystem.h")
 #include "quest/sim/QuestSystem.h"
@@ -30,6 +31,7 @@ using Window = mealkit::game::ModuleWindowContext;
 using mealkit::f64;
 
 constexpr const char* kModuleFile = "A module's own file isn't changed here: copy it to the project's assets first";
+constexpr const char* kKeys = "(keys)";
 constexpr const char* kPlaces = "/build/editor/dialogue/story.places";
 
 bool sameRow(const FlowRow& a, const FlowRow& b) {
@@ -106,6 +108,7 @@ private:
     struct State {
         Files files;
         std::map<std::string, std::optional<FlowRow>> rows; // those a step changed, as they were (nothing: it wasn't there)
+        std::map<std::pair<std::string, std::string>, std::optional<std::string>> words; // the same for texts: language and key
         bool operator==(const State&) const = delete;
     };
 
@@ -114,6 +117,7 @@ private:
         m_wait -= m_window->dt;
         if (m_loaded && m_wait > 0.0) return;
         m_wait = 0.5;
+        readWords();
         struct Found {
             mealkit::AssetFile file;
             bool quest;
@@ -142,7 +146,7 @@ private:
         }
         m_files.files = std::move(now), m_times = std::move(times);
         if (!other) return; // only touched
-        m_history.clear();  // undo would take back what somebody else wrote
+        m_history.clear(); // undo would take back what somebody else wrote
         const bool first = !m_loaded;
         m_loaded = true;
         rebuild();
@@ -151,6 +155,64 @@ private:
             mealkit::readTextFile(m_window->projectFolder + std::string(kPlaces), places);
             m_view.setPlaces(places);
         }
+    }
+    void readWords() {
+        std::vector<std::pair<mealkit::AssetFile, unsigned long long>> found;
+        for (const mealkit::AssetFile& f : mealkit::listAssetFiles("strings", ".txt"))
+            if (f.asset.rfind("strings/", 0) == 0 && f.asset.rfind("strings/editor.", 0) != 0) found.emplace_back(f, mealkit::fileWriteTime(f.path));
+        bool same = found.size() == m_words.size();
+        for (size_t i = 0; same && i < found.size(); ++i) same = m_words[i].path == found[i].first.path && m_wordTimes[i] == found[i].second;
+        if (same) return;
+        m_words.clear(), m_wordTimes.clear();
+        for (const auto& [file, time] : found) {
+            Words w;
+            std::string text;
+            mealkit::readTextFile(file.path, text);
+            w.language = file.asset.substr(8, file.asset.size() - 12), w.path = file.path;
+            w.read(text);
+            m_words.push_back(std::move(w)), m_wordTimes.push_back(time);
+        }
+        if (m_language.empty()) { // the project's own first
+            std::string project;
+            mealkit::readTextFile(m_window->projectFolder + std::string("/mealkit.project"), project);
+            const size_t at = project.find("\nlanguage ");
+            if (at != std::string::npos) m_language = project.substr(at + 10, project.find_first_of("\r\n", at + 1) - at - 10);
+            if (!words(m_language) && !m_words.empty()) m_language = m_words.front().language;
+            m_mainLanguage = m_language;
+        }
+        if (m_loaded) rebuild();
+    }
+    Words* words(const std::string& language) {
+        for (Words& w : m_words)
+            if (w.language == language) return &w;
+        return nullptr;
+    }
+    // What the player reads: a key's text in the shown language, else the project's own, else what is written
+    std::string shown(const std::string& text) const {
+        for (const std::string& language : {m_language, m_mainLanguage})
+            for (const Words& w : m_words)
+                if (w.language == language && m_language != kKeys)
+                    if (const std::optional<std::string> found = w.get(text)) return *found;
+        return text;
+    }
+    bool isKey(const std::string& text) const {
+        return std::any_of(m_words.begin(), m_words.end(), [&](const Words& w) { return w.at.count(text) != 0; });
+    }
+    std::optional<std::string> putWord(const std::string& language, const std::string& key, const std::optional<std::string>& value) { // what it was
+        Words* w = words(language);
+        if (!w) return std::nullopt;
+        const std::optional<std::string> was = w->get(key);
+        w->set(key, value);
+        if (!mealkit::writeTextFile(w->path, w->write())) m_note = "Can't write strings/" + language + ".txt";
+        m_wordTimes[static_cast<size_t>(w - m_words.data())] = mealkit::fileWriteTime(w->path);
+        return was;
+    }
+    void changeWord(const std::string& key, const std::string& value) {
+        const std::string language = m_language == kKeys ? m_mainLanguage : m_language;
+        State before{m_files, {}, {}};
+        before.words[{language, key}] = putWord(language, key, value);
+        m_history.push(std::move(before), "Change text (" + language + ")");
+        rebuild();
     }
     void readFlows() {
         if (!m_window->flowRows) return;
@@ -189,7 +251,7 @@ private:
 
     // One step: `change` works on m_files, and says what to do with flow rows. Nothing is kept when it says why not
     void edit(const std::string& name, const std::function<Change()>& change) {
-        State before{m_files, {}};
+        State before{m_files, {}, {}};
         Change done = change();
         if (!done) {
             m_files = std::move(before.files);
@@ -223,8 +285,12 @@ private:
     void step(bool back) {
         const State* next = m_history.peek(back);
         if (!next) return;
-        State now{m_files, {}};
+        State now{m_files, {}, {}};
         for (const auto& [id, row] : next->rows) now.rows.emplace(id, rowNow(id));
+        for (const auto& [key, _] : next->words) {
+            const Words* w = words(key.first);
+            now.words.emplace(key, w ? w->get(key.second) : std::nullopt);
+        }
         m_history.step(back, now);
         const Files was = std::move(m_files);
         const u32 lastId = was.lastId;
@@ -232,6 +298,7 @@ private:
         m_files.lastId = std::max(m_files.lastId, lastId);
         write(was);
         for (const auto& [id, row] : now.rows) putRow(id, row);
+        for (const auto& [key, value] : now.words) putWord(key.first, key.second, value);
         readFlowsAgain();
     }
     void readFlowsAgain() {
@@ -249,7 +316,18 @@ private:
         m_parsed = parseAll(m_files);
         m_graph = buildGraph(m_files, m_parsed, m_flows, m_shown);
         keepPlaces(old);
+        const u32 saying = m_player.line() < old.reading.size() ? old.reading[m_player.line()] : 0;
         m_player.load(m_parsed.sources, {});
+        std::map<std::string, std::string> said;
+        const auto say = [&](const std::string& text) {
+            if (!text.empty()) said.emplace(text, shown(text));
+        };
+        for (const auto& node : m_player.script().nodes) {
+            say(node.speaker), say(node.text);
+            for (const auto& choice : node.choices) say(choice.text);
+        }
+        m_player.setWords(std::move(said));
+        if (m_trying && saying) play(saying);
         m_boxes.clear(), m_links.clear();
         for (const Node& n : m_graph.nodes) m_boxes.push_back(boxOf(n));
         for (const Edge& e : m_graph.edges) m_links.push_back(linkOf(e));
@@ -333,14 +411,14 @@ private:
     }
     mkkit::GraphBox boxOf(const Node& n) const {
         mkkit::GraphBox b;
-        b.key = n.key, b.title = n.title, b.badge = n.badge, b.problem = n.problem, b.tooltip = n.tooltip;
+        b.key = n.key, b.title = n.kind == NodeKind::Quest || n.kind == NodeKind::Passage ? shown(n.title) : n.title, b.badge = n.badge, b.problem = n.problem, b.tooltip = n.tooltip;
         b.color = colorOf(n.kind), b.in = n.in, b.out = n.out;
         b.dashed = n.elsewhere || n.kind == NodeKind::Missing;
         if (n.kind == NodeKind::Talk || n.kind == NodeKind::Passage) b.width = n.elsewhere ? 0.0f : 19.0f; // one width reads like a page
         if (n.kind == NodeKind::Passage) b.color.w = 0.55f;
         for (const Row& r : n.rows) {
             mkkit::GraphRow row;
-            row.lead = r.lead, row.text = r.text, row.note = r.note, row.in = r.in, row.out = r.out;
+            row.lead = shown(r.lead), row.text = shown(r.text), row.note = r.note, row.in = r.in, row.out = r.out;
             if (r.kind == RowKind::Pick) row.color = r.need.empty() ? mkkit::graph::talk() : mkkit::graph::condition();
             if (r.kind == RowKind::About) row.dim = true;
             if (r.kind == RowKind::Started || r.kind == RowKind::Completed || r.kind == RowKind::Failed) row.dim = true, row.color = ImVec4(0, 0, 0, 0);
@@ -406,7 +484,7 @@ private:
             mkkit::GraphBox& b = m_boxes[i];
             b.glow = std::max(fade(m_boxAt, n.key), n.key == m_hereBox ? 0.8f : 0.0f);
             for (size_t r = 0; r < b.rows.size(); ++r) b.rows[r].glow = n.key == m_hereBox && static_cast<int>(r) == m_hereRow ? 1.0f : 0.0f;
-            b.dim = m_find[0] && !matches(n);
+            b.dim = m_find[0] && !matches(n, b);
         }
         for (size_t i = 0; i < m_links.size(); ++i) m_links[i].glow = m_graph.edges[i].flow.empty() ? 0.0f : fade(m_flowAt, m_graph.edges[i].flow);
 #ifdef STORY_HAS_QUEST
@@ -462,14 +540,14 @@ private:
     }
 
     // ---------------------------------------------------------------- Bar
-    bool matches(const Node& n) const {
+    bool matches(const Node& n, const mkkit::GraphBox& b) const {
         const auto has = [&](const std::string& text) {
             const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
             const std::string_view find = m_find;
             return std::search(text.begin(), text.end(), find.begin(), find.end(), [&](char a, char b) { return lower(a) == lower(b); }) != text.end();
         };
-        if (has(n.title) || has(n.name) || has(n.badge)) return true;
-        return std::any_of(n.rows.begin(), n.rows.end(), [&](const Row& r) { return has(r.text) || has(r.lead) || has(r.note); });
+        if (has(b.title) || has(n.name) || has(n.badge)) return true;
+        return std::any_of(b.rows.begin(), b.rows.end(), [&](const mkkit::GraphRow& r) { return has(r.text) || has(r.lead) || has(r.note); });
     }
     void drawBar() {
         const float font = ImGui::GetFontSize();
@@ -510,13 +588,26 @@ private:
             m_shown.flags = !m_shown.flags;
             rebuild();
         }
+        if (!m_words.empty()) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(font * 6.0f);
+            if (ImGui::BeginCombo("##language", m_language.c_str())) {
+                std::string to = m_language;
+                for (const Words& w : m_words)
+                    if (ImGui::Selectable(w.language.c_str(), w.language == m_language)) to = w.language;
+                if (ImGui::Selectable(kKeys, m_language == kKeys)) to = kKeys;
+                ImGui::EndCombo();
+                if (to != m_language) m_language = to, rebuild();
+            }
+            ImGui::SetItemTooltip("The language of the texts, from assets/strings");
+        }
         ImGui::SameLine();
         ImGui::SetNextItemWidth(font * 11.0f);
         ImGui::InputTextWithHint("##find", "Find", m_find, sizeof(m_find));
         if (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter) && m_find[0]) { // the next one that matches
             std::vector<std::string> hits;
-            for (const Node& n : m_graph.nodes)
-                if (matches(n)) hits.push_back(n.key);
+            for (size_t i = 0; i < m_boxes.size(); ++i)
+                if (matches(m_graph.nodes[i], m_boxes[i])) hits.push_back(m_boxes[i].key);
             if (!hits.empty()) {
                 const auto at = std::find(hits.begin(), hits.end(), m_view.selectedBox());
                 const std::string next = at == hits.end() || at + 1 == hits.end() ? hits.front() : *(at + 1);
@@ -540,13 +631,7 @@ private:
         }
         if (!m_note.empty()) {
             m_window->status = m_note;
-            m_said = m_note, m_saidAt = m_time;
             m_note.clear();
-        }
-        if (!m_said.empty() && m_time - m_saidAt < 6.0) { // beside where one is looking
-            ImGui::SameLine();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextColored(mkkit::warning(), "%s", m_said.c_str());
         }
         if (talk) newConversation({}, {});
         if (quest) newQuest({}, {});
@@ -866,7 +951,7 @@ private:
         return out != now;
     }
     // The same with the names there are in a list beside it
-    static bool typedOrPicked(const char* id, const std::string& now, const std::vector<std::string>& names, std::string& out, const char* hint = "") {
+    static bool typedOrPicked(const char* id, const std::string& now, const std::vector<std::string>& names, std::string& out, const char* hint = "", const std::function<std::string(const std::string&)>& label = {}) {
         const float width = ImGui::CalcItemWidth();
         ImGui::PushID(id);
         ImGui::SetNextItemWidth(std::max(width - ImGui::GetFrameHeight(), 1.0f));
@@ -875,11 +960,24 @@ private:
         if (ImGui::BeginCombo("##names", "", ImGuiComboFlags_NoPreview | ImGuiComboFlags_PopupAlignLeft)) {
             if (!now.empty() && ImGui::Selectable("(none)")) out.clear(), done = true;
             for (const std::string& name : names)
-                if (ImGui::Selectable(name.c_str(), name == now) && name != now) out = name, done = true;
+                if (ImGui::Selectable((label ? label(name) : name).c_str(), name == now) && name != now) out = name, done = true;
             ImGui::EndCombo();
         }
         ImGui::PopID();
         return done;
+    }
+    // The words of a text: those of its key when it is one, and then the key below. True: changed; out is the new text unless m_wordsChanged
+    bool typedWords(const char* id, const std::string& now, std::string& out, bool lines) {
+        ImGui::PushID(id);
+        bool done = false;
+        if (isKey(now) && m_language != kKeys) {
+            if (typed("##words", shown(now), out, "", lines)) changeWord(now, out), out.clear(), done = true;
+            form::label("Its key", "The line of assets/strings that holds the text, in each language");
+        }
+        const bool script = !done && typed("##text", now, out, "", lines && !(isKey(now) && m_language != kKeys));
+        ImGui::PopID();
+        m_wordsChanged = done;
+        return done || script;
     }
     bool nameOk(const std::string& name) {
         if (dialogue::detail::validName(name)) return true;
@@ -962,7 +1060,7 @@ private:
 
     void drawNothing() {
         form::section("Story");
-        ImGui::TextDisabled("%zu conversations, %zu quests", m_parsed.sources.conversations.size(), m_parsed.quests.size());
+        ImGui::TextDisabled("Conversations: %zu, quests: %zu", m_parsed.sources.conversations.size(), m_parsed.quests.size());
         ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("Click a line to change it. Pull from a dot at the right edge to a conversation, quest or flag, or onto the empty canvas for a new one. Right-click for more.");
         ImGui::PopTextWrapPos();
@@ -988,16 +1086,18 @@ private:
             if (say) {
                 const std::string speaker = at.line->speaker, words = at.line->text;
                 form::label("Speaker", "Empty: a narrator");
-                if (typedOrPicked("##speaker", speaker, speakers(), out, "narrator")) {
+                if (typedOrPicked("##speaker", speaker, speakers(), out, "narrator", [this](const std::string& name) { return isKey(name) && shown(name) != name ? shown(name) + "  (" + name + ")" : name; })) {
                     onPlace(id, "Change speaker", [&](File& f, const Place& p) { return setSay(f, p.line->row, out, words), Change{}; });
                     return true;
                 }
-                if (typed("##words", words, out, "", true)) {
+                if (typedWords("##words", words, out, true)) {
+                    if (m_wordsChanged) return true;
                     onPlace(id, "Change text", [&](File& f, const Place& p) { return setSay(f, p.line->row, speaker, out), Change{}; });
                     return true;
                 }
             } else {
-                if (typed("##words", at.choice->text, out, "", true)) {
+                if (typedWords("##words", at.choice->text, out, true)) {
+                    if (m_wordsChanged) return true;
                     onPlace(id, "Change text", [&](File& f, const Place& p) { return setChoice(f, p.choice->row, out), Change{}; });
                     return true;
                 }
@@ -1022,10 +1122,12 @@ private:
             const bool inside = say ? !at.line->choices.empty() || at.at + 1 < at.block->size() : !at.choice->body.empty();
             if (!inside || !jump.empty()) {
                 form::label("Then");
-                if (ImGui::BeginCombo("##then", jump.empty() ? "Goes on" : jump == "end" ? "The conversation ends" : jump.c_str())) {
+                const bool last = at.block == &m_parsed.sources.conversations[at.conversation].lines && at.at + 1 == at.block->size(); // nothing comes after
+                const char* on = last ? "The conversation is over" : "Goes on";
+                if (ImGui::BeginCombo("##then", jump.empty() ? on : jump == "end" ? "The conversation ends" : jump.c_str())) {
                     std::string to = jump;
-                    if (ImGui::Selectable("Goes on", jump.empty())) to.clear();
-                    if (ImGui::Selectable("The conversation ends", jump == "end")) to = "end";
+                    if (ImGui::Selectable(on, jump.empty())) to.clear();
+                    if ((!last || jump == "end") && ImGui::Selectable("The conversation ends", jump == "end")) to = "end";
                     ImGui::Separator();
                     for (const src::Conversation& c : m_parsed.sources.conversations)
                         if (ImGui::Selectable(c.name.c_str(), jump == c.name)) to = c.name;
@@ -1186,9 +1288,9 @@ private:
                 return true;
             }
             form::label("Title");
-            if (typed("##title", q.get("title"), out)) return set("Change title", "title", out);
+            if (typedWords("##title", q.get("title"), out, false)) return m_wordsChanged || set("Change title", "title", out);
             form::label("About");
-            if (typed("##about", q.get("about"), out)) return set("Change description", "about", out);
+            if (typedWords("##about", q.get("about"), out, false)) return m_wordsChanged || set("Change description", "about", out);
             form::label("After", "It can start once this quest is completed");
             if (ImGui::BeginCombo("##after", q.get("after").empty() ? "No other quest" : q.get("after").c_str())) {
                 std::string to = q.get("after");
@@ -1218,7 +1320,7 @@ private:
                 const std::string key = QuestText::objective(o, "text"), number = QuestText::objective(o, "count"), optional = QuestText::objective(o, "optional");
                 bool done = false;
                 form::label("Text");
-                if (typed("##text", q.get(key), out)) done = set("Change objective", key, out);
+                if (typedWords("##text", q.get(key), out, false)) done = m_wordsChanged || set("Change objective", key, out);
                 form::label("How many");
                 if (!done && typed("##count", q.get(number), out)) {
                     float n = 0.0f;
@@ -1315,14 +1417,17 @@ private:
     bool m_loaded = false;
     Files m_files;
     std::vector<unsigned long long> m_times;
+    std::vector<Words> m_words;
+    std::vector<unsigned long long> m_wordTimes;
+    std::string m_language, m_mainLanguage;
+    bool m_wordsChanged = false;
     std::vector<Flow> m_flows;
     Parsed m_parsed;
     Graph m_graph;
     Shown m_shown;
     mkkit::History<State> m_history;
     std::vector<std::pair<std::string, std::optional<FlowRow>>> m_rows; // what the edit going on wants done to flow rows
-    std::string m_note, m_said;
-    f64 m_saidAt = 0.0;
+    std::string m_note; // for the status bar
     char m_find[96] = {};
 
     mkkit::GraphView m_view;

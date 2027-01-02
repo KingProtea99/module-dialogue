@@ -368,7 +368,7 @@ inline Graph buildGraph(const Files& files, const Parsed& parsed, const std::vec
             n.problem = "Nothing leads here: what stands before it always goes somewhere else";
             g.mistakes.push_back({n.name + ": nothing leads to \"" + (n.rows.empty() ? n.title : n.rows.front().text) + "\"", n.key, -1});
         } else if (n.kind == NodeKind::Talk) {
-            n.tooltip = "No flow row and no other conversation starts it. The game's code may";
+            n.tooltip = "Nothing here starts it. The game's code may";
         } else if (n.kind == NodeKind::Flag) {
             n.tooltip = "No line, answer or flow row sets it. The game's code may";
         }

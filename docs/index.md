@@ -2,7 +2,7 @@
 
 Conversations for NPCs, signs and story scenes, written as scripts like a play (`assets/dialogue/*.dialogue`): lines with a speaker, choices that depend on story flags, events the game reacts to, portraits with faces and poses, a typewriter reveal, and a dialogue box `.ui` with a log and skip.
 
-- Version 0.7.1, engine 0.9.104 or later (the log scrolls through the ui module), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
+- Version 0.8.0, engine 0.9.122 or later (the Story window), requires the engine modules `ui` and `asset`. Voices and moving lips also need `audio`: a game without it has the same conversations, and no `Speech`
 - Scripts: `assets/dialogue/*.dialogue` (subfolders too), example `docs/examples/guard.dialogue`
 - State: `dialogue::Dialogue` (one conversation), `dialogue::Flags` (64 story flags)
 - Simulation: `sim/DialogueScript.h` (parsing), `sim/Dialogue.h` (script, playing), `sim/DialogueSystem.h` (the system `dialogue` for `game.compose`), screen: `view/DialogueView.h`, `view/DialogueBox.h`, voices and faces: `view/DialogueSpeech.h`
@@ -17,6 +17,19 @@ Conversations for NPCs, signs and story scenes, written as scripts like a play (
 **Scripts** plays the conversations of your own project (`assets/dialogue/*.dialogue`) without starting the game. It reads a file again when it is saved, and names the file and line of a mistake.
 
 ![The Scripts window](images/scripts.png)
+
+### Story: conversations and quests as a graph
+
+**Story** shows every conversation as a box with its lines and choices, the lines said after a choice as a box of their own, and the quests of the `quest` module beside them. Lines between the boxes say where a choice goes, which event starts a conversation or a quest, and which choice waits for a story flag.
+
+![The Story window](images/story.png)
+
+- **Change**: click a line, a choice, a quest or a connection and change it on the right. A text that is a key of `assets/strings` shows its words in the language picked above the graph, and changing them changes that language's file.
+- **Connect**: pull from the dot at the right edge of a line, a choice or a quest step to a conversation, a quest or a flag. Let go over the empty canvas to make a new one there. Which text that writes depends on the two ends: `<<jump>>`, `<<if flag>>`, `<<set flag>>`, a quest's `after`, or a row of `tables/flow.table` with an event on the line.
+- **Right-click** adds, deletes and plays from a line; **Del** deletes what is selected; Ctrl+Z and Ctrl+Y undo and redo. **Problems** lists names that lead nowhere.
+- **Play from here** plays a conversation in the window. While the game runs, the line on screen, active quests with their counts, and the flow rows that just ran light up.
+
+The `.dialogue` and `.quest` files stay what the game reads. The window writes them at once, only the lines an edit is about: comments, order and blank lines stay, and a file changed by hand shows up in the graph within a second. Changed rows of the flow table wait in the editor until the table is saved. Where the boxes stand is kept in `build/editor/dialogue/` and is not part of the project. Files of modules (`modules/<name>/assets`) can be looked at, not changed.
 
 ## Writing scripts
 
@@ -201,6 +214,7 @@ if (speech.speaks("Guard")) asset::setMouth(model.morphs, weights, speech.mouth(
 
 ## Version history
 
+- 0.8.0: the **Story** window: conversations, quests and the flow rows between them as one graph. Needs engine 0.9.122
 - 0.7.4: portraits keep clear of the top corners of the screen, where games have a player list and buttons
 - 0.7.3: the log says so when a conversation is open and the game draws no dialogue box (`view/DialogueShown.cpp`)
 - 0.7.2: the game text in Japanese, Chinese (Simplified and Traditional), Spanish, French, German and Brazilian Portuguese (machine translated)

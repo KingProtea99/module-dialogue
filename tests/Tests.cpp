@@ -55,7 +55,10 @@ Guard: What business?
 Guard: Move along. <<set met_guard>>
 )";
 
+int storyTests(); // StoryTests.cpp
+
 int main() {
+    g_failed += storyTests();
     // ---- Parsing: speakers, narration, commands, ids in reading order
     {
         Script s;
